@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10222b">
+<title>MU-overzicht</title>
+<style>
+:root{--bg:#10222b;--panel:#17303b;--line:#2b4a57;--ink:#eef4f3;--dim:#a3b9bf;--acc:#ff9b3d;--ok:#6fd3a0;--warn:#ffd166;--bad:#ff8a80}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header.wrap{padding-top:calc(16px + env(safe-area-inset-top))}
+.top{display:flex;align-items:center;gap:12px}
+.top h1{font-size:24px;line-height:1.15;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
+.top img{width:44px;height:44px;border-radius:8px;object-fit:cover}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:44px}
+.btn:disabled{opacity:.5}
+.dim{color:var(--dim)}.small{font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0 8px;border-block:1px solid var(--line)}
+.kpis div{padding:10px 0 10px 10px;border-left:1px solid var(--line)}
+.kpis div:first-child{border:0;padding-left:0}
+.kpis b{display:block;font-size:20px;line-height:1.2}
+.kpis span{font-size:13px;color:var(--dim)}
+.note{border:1px solid var(--warn);border-radius:8px;padding:12px;margin:12px 0}
+.note p{margin:0 0 8px}.note p:last-child{margin:0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 4px}
+.bar h2{margin:0;font-size:18px}
+select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;max-width:60%}
+.row{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 0;min-height:64px}
+.av{width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--line);display:block}
+.nm{font-weight:650;overflow-wrap:anywhere}
+.r{text-align:right}.r b{display:block}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.track{height:5px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--acc)}
+.battle{background:var(--panel);border-radius:12px;padding:16px;margin:12px 0}
+.battle h3{margin:0;font-size:18px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.vs>div{border-top:3px solid var(--line);padding-top:8px}
+.vs>.us{border-color:var(--acc)}
+.vs b{font-size:20px;display:block}
+.li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+details summary{padding:12px 0;min-height:44px;cursor:pointer;color:var(--acc)}
+a{color:var(--acc)}
+nav{position:fixed;inset:auto 0 0;background:#0b1920;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{background:none;border:0;border-top:3px solid transparent;padding:16px 4px;color:var(--dim)}
+nav button[aria-current=page]{color:var(--ink);border-color:var(--acc);font-weight:650}
+dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:100%;max-width:720px;max-height:88dvh;margin:auto auto 0;border-radius:16px 16px 0 0;overflow:auto}
+dialog::backdrop{background:#000a}
+.sheet{padding:20px 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet h3{font-size:16px;margin:20px 0 6px}
+.sheet .top h2{margin:0;font-size:22px;flex:1;min-width:0;overflow-wrap:anywhere}
+.days{display:flex;align-items:flex-end;gap:4px;height:90px}
+.days i{flex:1;background:var(--acc);min-height:2px;border-radius:2px 2px 0 0}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="top"><span id="logo"></span><h1 id="title">MU-overzicht</h1><button class="btn" id="refresh">Vernieuw</button></div>
+  <div id="status" class="dim small" role="status" style="margin-top:6px"></div>
+  <div id="kpis"></div>
+  <div id="msg"></div>
+</header>
+<main class="wrap" id="main"></main>
+<nav aria-label="Onderdelen"><div>
+  <button data-tab="leden">Leden</button><button data-tab="gevechten">Gevechten</button><button data-tab="gereed">Gereedheid</button>
+</div></nav>
+<dialog id="dlg" aria-label="Lid"></dialog>
+<script>
+"use strict";
+/* ---------- instellingen ---------- */
+const MU_ID = "695c10139cddbde0503e0d36";      // De Heeren XVII
+const API = "https://api2.warera.io/trpc/";
+const HP_READY = 50;                            // % health vanaf wanneer iemand "klaar" is
+const INACTIVE_H = 48;                          // uren zonder inloggen = inactief
+
+/* ---------- hulpjes ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = n => n == null ? "–" : new Intl.NumberFormat("nl-NL", {maximumFractionDigits: 0}).format(n);
+const short = n => n == null ? "–" : new Intl.NumberFormat("nl-NL", {notation: "compact", maximumFractionDigits: 1}).format(n);
+const hoursAgo = d => d ? (Date.now() - new Date(d)) / 36e5 : Infinity;
+const ago = d => { const h = hoursAgo(d); if (h === Infinity) return "onbekend"; if (h < 1) return Math.max(0, Math.round(h * 60)) + " min geleden"; if (h < 48) return Math.round(h) + " uur geleden"; return Math.round(h / 24) + " dagen geleden"; };
+const day = (off = 0) => new Date(Date.now() + off * 864e5).toISOString().slice(0, 10);
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const img = u => /^https:\/\/media\.warera\.io\//.test(u || "") ? `<img class="av" src="${esc(u)}" alt="" loading="lazy">` : `<span class="av"></span>`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- API: alleen lezen, gebundeld per 10 ---------- */
+async function batch(calls) {
+  const out = [];
+  for (let i = 0; i < calls.length; i += 10) {
+    const part = calls.slice(i, i + 10);
+    const url = API + part.map(c => c[0]).join(",") + "?batch=1&input=" + encodeURIComponent(JSON.stringify(Object.fromEntries(part.map((c, j) => [j, c[1]]))));
+    let res = await fetch(url, {credentials: "omit"});
+    if (res.status === 429) {
+      await sleep(Math.min(30, +res.headers.get("retry-after") || 10) * 1000);
+      res = await fetch(url, {credentials: "omit"});
+      if (res.status === 429) throw new Error("WarEra vraagt om even te wachten. Probeer het over een minuut opnieuw.");
+    }
+    const body = await res.json().catch(() => null);
+    if (!Array.isArray(body)) throw new Error("De WarEra-API gaf een onverwacht antwoord (" + res.status + ").");
+    out.push(...body.map(b => b?.result?.data ?? null));
+  }
+  return out;
+}
+
+/* ---------- historie: eerste meting per dag ---------- */
+let hist = store.get("mu_hist", {});
+async function loadRemoteHistory() {
+  const m = location.hostname.match(/^([\w-]+)\.github\.io$/);
+  if (!m) return;
+  const repo = location.pathname.split("/")[1] || location.hostname;
+  try {
+    const r = await fetch(`https://raw.githubusercontent.com/${m[1]}/${repo}/HEAD/history.json`, {cache: "no-store"});
+    if (r.ok) hist = {...hist, ...await r.json()};
+  } catch {}
+}
+function saveSnapshot() {
+  if (!hist[day()]) hist[day()] = Object.fromEntries(S.users.map(u => [u._id, u.stats?.damagesCount ?? 0]));
+  for (const k of Object.keys(hist).sort().slice(0, -90)) delete hist[k];
+  store.set("mu_hist", hist);
+}
+function growth(u) {
+  const from = Object.keys(hist).sort().find(k => k >= day(-7) && hist[k][u._id] != null);
+  return from ? {from, dmg: Math.max(0, (u.stats?.damagesCount ?? 0) - hist[from][u._id])} : null;
+}
+function perDay(u) {
+  const out = [];
+  for (let i = -13; i <= 0; i++) {
+    const a = hist[day(i)]?.[u._id], b = i === 0 ? u.stats?.damagesCount : hist[day(i + 1)]?.[u._id];
+    if (a != null && b != null) out.push([day(i), Math.max(0, b - a)]);
+  }
+  return out;
+}
+
+/* ---------- berekeningen ---------- */
+const FIGHT = ["attack","precision","criticalChance","criticalDamages","armor","dodge","health","lootChance","hunger"];
+const LABEL = {attack:"Aanval",precision:"Precisie",criticalChance:"Crit-kans",criticalDamages:"Crit-schade",armor:"Pantser",dodge:"Ontwijken",health:"Health",lootChance:"Lootkans",hunger:"Honger",energy:"Energie",companies:"Bedrijven",production:"Productie",management:"Management",entrepreneurship:"Ondernemen",stamina:"Stamina"};
+const SLOTS = {weapon:"Wapen",helmet:"Helm",chest:"Borst",gloves:"Handschoenen",pants:"Broek",boots:"Laarzen"};
+const cost = l => l * (l + 1) / 2;   // skillpunten: niveau 1 kost 1, niveau 2 kost 2, enz.
+function build(u) {
+  let f = 0, t = 0;
+  for (const [k, s] of Object.entries(u.skills || {})) { const c = cost(s.level || 0); t += c; if (FIGHT.includes(k)) f += c; }
+  return t ? Math.round(100 * f / t) : 0;
+}
+const week = u => u.rankings?.weeklyUserDamages?.value ?? 0;
+function ready(u) {
+  const h = u.skills?.health || {}, a = u.skills?.attack || {}, e = u.equipment || {};
+  const pct = h.total ? Math.round(100 * (h.currentBarValue ?? 0) / h.total) : 0;
+  const pill = (a.buffsPercent || 0) !== 0, debuff = (a.debuffsPercent || 0) !== 0, why = [];
+  if (debuff) why.push("pil-debuff");
+  if (!e.weapon) why.push("geen wapen");
+  if (pct < HP_READY) why.push(`health ${pct}%`);
+  const missing = Object.keys(SLOTS).filter(s => s !== "weapon" && !e[s]);
+  const full = h.hourlyBarRegen ? Math.max(0, (h.total - (h.currentBarValue ?? 0)) / h.hourlyBarRegen) : null;
+  return {ok: !why.length, why, pct, pill, debuff, missing, full, ammo: e.ammo};
+}
+
+/* ---------- gegevens laden ---------- */
+let S = {mu: null, users: [], battles: null, at: 0, demo: false}, tab = "leden", sort = "week", busy = false;
+async function load() {
+  if (busy) return;
+  busy = true; $("#refresh").disabled = true; $("#msg").innerHTML = "";
+  try {
+    status("Leden ophalen…");
+    const [mu] = await batch([["mu.getById", {muId: MU_ID}]]);
+    if (!mu) throw new Error("De MU is niet gevonden.");
+    const users = (await batch(mu.members.map(id => ["user.getUserById", {userId: id}]))).filter(Boolean);
+    await loadRemoteHistory();
+    S = {...S, mu, users, demo: false, at: Date.now()};
+    saveSnapshot(); render();
+    status("Gevechten ophalen…");
+    S.battles = await loadBattles(); render();
+    const miss = mu.members.length - users.length;
+    status("Bijgewerkt om " + new Date().toLocaleTimeString("nl-NL", {hour: "2-digit", minute: "2-digit"}) + (miss ? `. ${miss} leden konden niet worden opgehaald.` : ""));
+  } catch (e) {
+    status("");
+    const net = e instanceof TypeError;
+    $("#msg").innerHTML = `<div class="note"><p>${net ? "De WarEra-API is vanaf deze plek niet bereikbaar. In de preview van Claude is dat normaal: zet de pagina online om je eigen gegevens te zien." : esc(e.message)}</p>${S.mu ? "" : `<button class="btn" id="demo">Bekijk met voorbeeldgegevens</button>`}</div>`;
+    $("#demo")?.addEventListener("click", demo);
+  } finally { busy = false; $("#refresh").disabled = false; }
+}
+async function names(kind, ids) {
+  const key = "mu_" + kind, c = store.get(key, {}), need = [...new Set(ids)].filter(i => i && !c[i]);
+  const call = kind === "country" ? i => ["country.getCountryById", {countryId: i}] : i => ["region.getById", {regionId: i}];
+  if (need.length) (await batch(need.map(call))).forEach((d, i) => { if (d) c[need[i]] = d.name; });
+  store.set(key, c);
+  return i => c[i] || "Onbekend";
+}
+async function loadBattles() {
+  let items = [], cursor;
+  for (let p = 0; p < 4; p++) {
+    const [d] = await batch([["battle.getBattles", {isActive: true, limit: 50, ...(cursor && {cursor})}]]);
+    if (!d) { if (!p) throw new Error("De gevechten konden niet worden opgehaald."); break; }
+    items.push(...d.items); cursor = d.nextCursor;
+    if (!cursor) break;
+  }
+  const mine = items.flatMap(b => ["attacker", "defender"].filter(s => b[s]?.muOrders?.includes(MU_ID)).map(side => ({b, side})));
+  const country = await names("country", mine.flatMap(m => [m.b.attacker.country, m.b.defender.country]));
+  const region = await names("region", mine.map(m => m.b.defender.region));
+  const out = [], members = new Set(S.mu.members);
+  for (const {b, side} of mine) {
+    const base = {battleId: b._id, dataType: "damage", side, limit: 100};
+    const [orders, mus, first] = await batch([["battleOrder.getByBattle", {battleId: b._id, side}], ["battleRanking.getRanking", {...base, type: "mu"}], ["battleRanking.getRanking", {...base, type: "user"}]]);
+    let hits = [], page = first, complete = !!first;
+    for (let p = 0; page; p++) {
+      hits.push(...page.items.filter(i => members.has(i.user)));
+      if (!page.nextCursor) break;
+      if (p >= 5) { complete = false; break; }
+      const [next] = await batch([["battleRanking.getRanking", {...base, type: "user", cursor: page.nextCursor}]]);
+      if (!next) complete = false;
+      page = next;
+    }
+    const other = side === "attacker" ? "defender" : "attacker", r = b.currentRound || {};
+    out.push({id: b._id, region: region(b.defender.region), attacking: side === "attacker", us: country(b[side].country), them: country(b[other].country),
+      round: r.number, won: b[side].wonRoundsCount, lost: b[other].wonRoundsCount, pts: r[side]?.points, ptsO: r[other]?.points, dmg: r[side]?.damages, dmgO: r[other]?.damages,
+      bounty: b[side].moneyPer1kDamages, pool: b[side].moneyPool, prio: orders?.find(o => o.mu === MU_ID)?.priority,
+      mu: mus?.items.find(i => i.mu === MU_ID), hits: hits.map(h => ({user: h.user, value: h.value})), complete});
+  }
+  const p = {high: 0, medium: 1, low: 2};
+  return out.sort((a, b) => (p[a.prio] ?? 3) - (p[b.prio] ?? 3));
+}
+
+/* ---------- weergave ---------- */
+const status = t => $("#status").textContent = t;
+function render() {
+  document.querySelectorAll("nav button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  if (!S.mu) return;
+  $("#title").textContent = document.title = S.mu.name;
+  $("#logo").innerHTML = img(S.mu.avatarUrl);
+  const w = S.mu.rankings?.muWeeklyDamages;
+  $("#kpis").innerHTML = `<div class="kpis"><div><b>${S.mu.members.length}</b><span>leden</span></div><div><b>${S.users.filter(u => hoursAgo(u.dates?.lastConnectionAt) < 24).length}</b><span>online &lt;24u</span></div><div><b>${S.users.filter(u => ready(u).ok).length}</b><span>klaar</span></div><div><b>${short(w?.value)}</b><span>week${w ? ", #" + num(w.rank) : ""}</span></div></div>`;
+  $("#main").innerHTML = {leden: vMembers, gevechten: vBattles, gereed: vReady}[tab]();
+}
+const row = (u, sub, right) => `<button class="row" data-user="${esc(u._id)}">${img(u.avatarUrl)}<span><span class="nm">${esc(u.username)}</span><span class="small dim" style="display:block">${sub}</span></span><span class="r">${right}</span></button>`;
+function vMembers() {
+  const g = u => growth(u)?.dmg ?? -1, val = {week, total: u => u.stats?.damagesCount ?? 0, last: u => hoursAgo(u.dates?.lastConnectionAt), grow: g}[sort];
+  const list = [...S.users].sort((a, b) => val(b) - val(a)), max = Math.max(1, ...list.map(week));
+  const opt = (v, t) => `<option value="${v}"${sort === v ? " selected" : ""}>${t}</option>`;
+  return `<div class="bar"><h2>Leden</h2><select id="sort" aria-label="Sorteren">${opt("week", "Schade deze week")}${opt("grow", "Gemeten, max. 7 dagen")}${opt("total", "Totale schade")}${opt("last", "Langst afwezig")}</select></div>` + list.map(u => {
+    const h = hoursAgo(u.dates?.lastConnectionAt), cls = h > INACTIVE_H ? "bad" : h > 24 ? "warn" : "", gr = growth(u);
+    const [v, l] = sort === "total" ? [u.stats?.damagesCount, "totaal"] : sort === "grow" ? [gr?.dmg, gr ? "sinds " + gr.from.slice(8) + "-" + gr.from.slice(5, 7) : "geen meting"] : [week(u), "deze week"];
+    return row(u, `Niveau ${num(u.leveling?.level)}, <span class="${cls}">${ago(u.dates?.lastConnectionAt)}</span><span class="track" style="display:block"><i style="width:${100 * week(u) / max}%"></i></span>`, `<b>${short(v)}</b><span class="small dim">${l}</span>`);
+  }).join("");
+}
+function vBattles() {
+  if (!S.battles) return `<p class="dim">Gevechten worden opgehaald…</p>`;
+  if (!S.battles.length) return `<div class="bar"><h2>Gevechten</h2></div><p class="dim">Er lopen nu geen gevechten met een order van jullie MU.</p>`;
+  const by = Object.fromEntries(S.users.map(u => [u._id, u]));
+  return `<div class="bar"><h2>Gevechten met een MU-order</h2></div>` + S.battles.map(b => {
+    const hit = new Set(b.hits.map(h => h.user)), idle = S.users.filter(u => !hit.has(u._id)).sort((a, c) => ready(c).pct - ready(a).pct);
+    const prio = {high: "hoge", medium: "gemiddelde", low: "lage"}[b.prio];
+    return `<section class="battle"><h3>${esc(b.region)}</h3><div class="small dim">Wij ${b.attacking ? "vallen aan" : "verdedigen"}, ronde ${num(b.round)}, stand ${num(b.won)}–${num(b.lost)}${prio ? `, ${prio} prioriteit` : ""}</div>
+    <div class="vs"><div class="us"><span class="small">${esc(b.us)} (wij)</span><b>${num(b.pts)} punten</b><span class="small dim">${short(b.dmg)} schade</span></div><div><span class="small">${esc(b.them)}</span><b>${num(b.ptsO)} punten</b><span class="small dim">${short(b.dmgO)} schade</span></div></div>
+    <div class="li"><span>Schade van onze MU</span><b>${b.mu ? short(b.mu.value) + ", #" + num(b.mu.rank) : "niet in top 100"}</b></div>
+    ${b.bounty ? `<div class="li"><span>Bounty per 1.000 schade</span><b>${esc(b.bounty.toLocaleString("nl-NL", {maximumFractionDigits: 4}))} (pot ${num(b.pool)})</b></div>` : ""}
+    <details><summary>${b.hits.length} van ${S.users.length} leden vochten mee</summary>${b.hits.map(h => `<div class="li"><span>${esc(by[h.user]?.username || "Onbekend")}</span><b>${short(h.value)}</b></div>`).join("")}</details>
+    <details><summary>Nog niet gevochten (${idle.length})</summary>${b.complete ? "" : `<p class="small warn">De ranglijst is niet volledig opgehaald, dus hier kunnen leden staan die wel vochten.</p>`}${idle.map(u => { const r = ready(u); return `<div class="li"><span>${esc(u.username)}</span><span class="${r.ok ? "ok" : "dim"}">${r.ok ? "klaar" : esc(r.why.join(", "))}</span></div>`; }).join("")}</details>
+    <a href="https://app.warera.io/battle/${esc(b.id)}" target="_blank" rel="noopener">Open in WarEra</a></section>`;
+  }).join("");
+}
+function vReady() {
+  const list = S.users.map(u => ({u, r: ready(u)})).sort((a, b) => b.r.ok - a.r.ok || b.r.pct - a.r.pct);
+  return `<div class="bar"><h2>Gereedheid</h2></div><p class="small dim" style="margin:0">Klaar betekent: minstens ${HP_READY}% health, een wapen en geen pil-debuff.</p>` + list.map(({u, r}) => row(u,
+    `${build(u)}% gevechtsbuild${r.pill ? `, <span class="ok">pil actief</span>` : ""}${r.missing.length ? `, mist ${r.missing.map(s => SLOTS[s].toLowerCase()).join(", ")}` : ""}<span class="track" style="display:block"><i style="width:${Math.min(100, r.pct)}%"></i></span>`,
+    `<b class="${r.ok ? "ok" : "bad"}">${r.ok ? "Klaar" : "Niet klaar"}</b><span class="small dim">${r.debuff ? "pil-debuff" : !u.equipment?.weapon ? "geen wapen" : "health " + r.pct + "%"}</span>`)).join("");
+}
+async function openUser(id) {
+  const u = S.users.find(x => x._id === id); if (!u) return;
+  const r = ready(u), d = perDay(u), max = Math.max(1, ...d.map(x => x[1])), dlg = $("#dlg"), li = (a, b) => `<div class="li"><span>${a}</span><b>${b}</b></div>`;
+  const role = S.mu.roles?.managers?.includes(id) ? "Manager" : S.mu.roles?.commanders?.includes(id) ? "Commandant" : "Lid";
+  dlg.dataset.id = id;
+  dlg.innerHTML = `<div class="sheet"><div class="top">${img(u.avatarUrl)}<h2>${esc(u.username)}</h2><button class="btn" id="close">Sluit</button></div>
+  <h3>Activiteit</h3>${li("Rol", role)}${li("Laatst online", ago(u.dates?.lastConnectionAt))}${li("Schade deze week", num(week(u)))}${li("Totale schade", num(u.stats?.damagesCount))}${li("In MU geïnvesteerd", num(S.mu.investedMoneyByUsers?.[id] ?? 0))}
+  <h3>Schade per dag</h3>${d.length > 1 ? `<div class="days" role="img" aria-label="${esc(d.map(x => x[0] + ": " + num(x[1])).join("; "))}">${d.map(x => `<i style="height:${100 * x[1] / max}%"></i>`).join("")}</div><div class="small dim" style="display:flex;justify-content:space-between"><span>${d[0][0]}</span><span>hoogste dag ${short(max)}</span><span>vandaag</span></div>` : `<p class="small dim">De historie wordt vanaf nu opgebouwd. Vanaf morgen zie je hier een grafiek.</p>`}
+  <h3>Gereedheid</h3>${li("Status", r.ok ? "Klaar" : esc(r.why.join(", ")))}${li("Health", num(u.skills?.health?.currentBarValue) + " / " + num(u.skills?.health?.total))}${r.full ? li("Vol over", num(Math.ceil(r.full)) + " uur") : ""}${li("Honger", num(u.skills?.hunger?.currentBarValue) + " / " + num(u.skills?.hunger?.total))}${li("Pil", r.pill ? "actief" : r.debuff ? "debuff" : "geen")}${li("Munitie", esc({lightAmmo: "licht", ammo: "normaal", heavyAmmo: "zwaar"}[r.ammo] || r.ammo || "geen"))}
+  <h3>Uitrusting</h3><div id="eq" class="dim">Wordt opgehaald…</div>
+  <h3>Build: ${build(u)}% gevecht</h3>${Object.entries(u.skills || {}).filter(([, s]) => s.level).sort((a, b) => b[1].level - a[1].level).map(([k, s]) => li(LABEL[k] || esc(k), "niveau " + num(s.level))).join("")}
+  <p><a href="https://app.warera.io/user/${esc(id)}" target="_blank" rel="noopener">Open in WarEra</a></p></div>`;
+  dlg.showModal(); dlg.scrollTop = 0;
+  $("#close").onclick = () => dlg.close();
+  let html;
+  try {
+    const eq = S.demo ? DEMO.eq : (await batch([["inventory.fetchCurrentEquipment", {userId: id}]]))[0];
+    html = eq ? Object.entries(SLOTS).map(([s, l]) => { const e = eq[s], p = e && Math.round(100 * e.state / e.maxState); return li(l, e ? `${esc(e.code)}, <span class="${p < 20 ? "bad" : p < 40 ? "warn" : ""}">${p}% heel</span>` : `<span class="bad">leeg</span>`); }).join("") : "Niet beschikbaar.";
+  } catch { html = "Kon de uitrusting niet ophalen."; }
+  if (dlg.dataset.id === id && $("#eq")) { $("#eq").innerHTML = html; $("#eq").className = ""; }
+}
+
+/* ---------- voorbeeldgegevens (verzonnen) ---------- */
+const DEMO = {eq: {weapon: {code: "rifle", state: 56, maxState: 100}, chest: {code: "chest3", state: 72, maxState: 100}, boots: {code: "boots3", state: 15, maxState: 100}}};
+function demo() {
+  const mk = (i, n, w, t, h, hp, atk, extra = {}) => ({_id: "d" + i, username: n, leveling: {level: 50 + i}, dates: {lastConnectionAt: new Date(Date.now() - h * 36e5)}, stats: {damagesCount: t}, rankings: {weeklyUserDamages: {value: w}}, equipment: {weapon: "x", chest: "x", boots: "x", ...extra.eq}, skills: {health: {level: 7, currentBarValue: hp, total: 200, hourlyBarRegen: 20}, hunger: {level: 5, currentBarValue: 4, total: 9}, attack: {level: atk, buffsPercent: extra.pill || 0, debuffsPercent: extra.deb || 0}, armor: {level: 7}, companies: {level: 9 - atk}, energy: {level: 3}}});
+  const users = [mk(1, "Lid Een", 180112, 5.2e8, 1, 190, 6, {pill: 60}), mk(2, "Lid Twee", 98265, 3.4e8, 3, 120, 7), mk(3, "Lid Drie", 140131, 4.9e8, 30, 22, 2), mk(4, "Lid Vier", 0, 4e8, 80, 200, 4, {eq: {weapon: null}}), mk(5, "Lid Vijf", 51000, 1e8, 9, 170, 5, {deb: 60})];
+  hist = Object.fromEntries([...Array(8)].map((_, i) => [day(i - 7), Object.fromEntries(users.map((u, j) => [u._id, u.stats.damagesCount - (8 - i) * (3e4 + j * 9e3) - (i % 3) * 2e4]))]));
+  S = {demo: true, users, at: Date.now(), mu: {name: "Voorbeeld-MU", members: users.map(u => u._id), roles: {managers: ["d1"], commanders: ["d2"]}, rankings: {muWeeklyDamages: {value: 469508, rank: 33}}},
+    battles: [{id: "x", region: "Voorbeeldregio", attacking: true, us: "Land A", them: "Land B", round: 1, won: 0, lost: 0, pts: 41, ptsO: 66, dmg: 5.4e7, dmgO: 6.1e7, bounty: .015, pool: 187, prio: "high", mu: {value: 320000, rank: 41}, hits: [{user: "d1", value: 210000}, {user: "d2", value: 110000}], complete: true}]};
+  $("#msg").innerHTML = `<div class="note"><p>Dit zijn verzonnen voorbeeldgegevens.</p></div>`; render();
+}
+
+/* ---------- bediening ---------- */
+document.querySelector("nav").onclick = e => { const t = e.target.dataset.tab; if (t) { tab = t; render(); scrollTo(0, 0); } };
+$("#main").onclick = e => { const b = e.target.closest("[data-user]"); if (b) openUser(b.dataset.user); };
+$("#main").onchange = e => { if (e.target.id === "sort") { sort = e.target.value; render(); } };
+$("#dlg").onclick = e => { if (e.target.id === "dlg") e.target.close(); };
+$("#refresh").onclick = load;
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.at && !S.demo && Date.now() - S.at > 3e5 && !$("#dlg").open) load(); });
+render(); load();
+</script>
+</body>
+</html>
