@@ -59,7 +59,7 @@ const sides = ended.flatMap(b => ["attacker", "defender"].map(side => ({ b, side
 const ranking = (x, type, cur) => ["battleRanking.getRanking", { battleId: x.b._id, dataType: "damage", type, side: x.side, limit: 100, ...(cur && { cursor: cur }) }];
 async function collect(list, type, pick) {
   let open = list.map(x => ({ x, cur: undefined }));
-  for (let p = 0; open.length && p < 8; p++) {
+  for (let p = 0; open.length && p < 40; p++) {
     const res = await get(open.map(o => ranking(o.x, type, o.cur)));
     open = open.flatMap((o, i) => { const d = res[i]; if (!d) { complete = false; return []; } return pick(o.x, d.items) || !d.nextCursor ? [] : [{ x: o.x, cur: d.nextCursor }]; });
   }
@@ -68,6 +68,7 @@ async function collect(list, type, pick) {
 await collect(sides, "mu", (x, items) => { const hit = items.find(i => i.mu === MU); if (hit) x.dmg = hit.value; return !!hit; });
 const fought = ended.map(b => sides.filter(s => s.b === b && s.dmg > 0).sort((a, c) => c.dmg - a.dmg)[0]).filter(Boolean);
 const won = fought.filter(f => f.b.wonBy === f.side).length;
+const battlesOk = complete;
 const count = {}; let best = null; const members = new Set(mu.members);
 await collect(fought, "user", (x, items) => { for (const i of items) if (members.has(i.user) && i.value > 0) { count[i.user] = (count[i.user] || 0) + 1; if (!best || i.value > best.value) best = { user: i.user, value: i.value, b: x.b }; } });
 let place = "";
@@ -88,12 +89,12 @@ const fields = [], add = (n, v) => v && fields.push({ name: n, value: v.slice(0,
 let sum = `Samen deden we **${short(total)}** schade${rank ? ` en staan we **#${rank}** van alle MU's` : ""}.`;
 if (prev?.total) { const p = Math.round(100 * (total / prev.total - 1)); sum += ` Dat is ${p === 0 ? "evenveel als" : Math.abs(p) + "% " + (p > 0 ? "meer dan" : "minder dan")} vorige week.`; }
 add("🏆 Top 5 schade", top.filter(u => dmg(u) > 0).slice(0, 5).map((u, i) => `${["🥇", "🥈", "🥉", "4.", "5."][i]} **${md(u.username)}** ${short(dmg(u))}`).join("\n"));
-add("⚔️ Gevechten", complete && fought.length ? `${fought.length} afgelopen gevechten, ${won} gewonnen en ${fought.length - won} verloren.` : "");
+add("⚔️ Gevechten", battlesOk && fought.length ? `${fought.length} afgelopen gevechten, ${won} gewonnen en ${fought.length - won} verloren.` : "");
 add("👥 Opkomst", `${active.length} van de ${users.length} leden deden schade.`);
 const facts = [];
-if (best) facts.push(`Grootste klapper: **${md(name[best.user] || "onbekend")}** deed ${short(best.value)} schade in één gevecht${place ? ` (${md(place)})` : ""}.`);
+if (best && complete) facts.push(`Grootste klapper: **${md(name[best.user] || "onbekend")}** deed ${short(best.value)} schade in één gevecht${place ? ` (${md(place)})` : ""}.`);
 const busy = Math.max(0, ...Object.values(count)), who = Object.keys(count).filter(id => count[id] === busy);
-if (busy > 1 && who.length <= 3) facts.push(`In de meeste gevechten te vinden: **${who.map(id => md(name[id] || "onbekend")).join("**, **")}** (${busy}).`);
+if (complete && busy > 1 && who.length <= 3) facts.push(`In de meeste gevechten te vinden: **${who.map(id => md(name[id] || "onbekend")).join("**, **")}** (${busy}).`);
 if (total && top[0] && dmg(top[0])) { const s = users.reduce((a, u) => a + dmg(u), 0); facts.push(`De top 3 was goed voor ${Math.round(100 * top.slice(0, 3).reduce((a, u) => a + dmg(u), 0) / s)}% van alle ledenschade.`); }
 if (bestDay) facts.push(`Beste dag: ${new Date(bestDay[0]).toLocaleDateString("nl-NL", { weekday: "long", timeZone: "UTC" })} met ${short(bestDay[1])} schade.`);
 if (climb) facts.push(`Grootste stijger: **${md(climb[0].username)}**, ${short(climb[1])} meer dan vorige week.`);
