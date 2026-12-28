@@ -3,66 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10222b">
+<meta name="theme-color" content="#14296b">
 <title>MU-overzicht</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=IM+Fell+Double+Pica&display=swap">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <style>
-:root{--bg:#10222b;--panel:#17303b;--line:#2b4a57;--ink:#eef4f3;--dim:#a3b9bf;--acc:#ff9b3d;--ok:#6fd3a0;--warn:#ffd166;--bad:#ff8a80}
+:root{--bg:#eef3f6;--panel:#fbfdfe;--line:#c3d0e0;--ink:#12214f;--dim:#4a5b82;--acc:#1f429b;--deep:#14296b;--gilt:#b8892c;--ok:#1d6a48;--warn:#845400;--bad:#a3262a;--fell:"IM Fell Double Pica","IM Fell English",Georgia,serif}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+html{color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Alegreya Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums lining-nums;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 button,select{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+:focus-visible{outline:3px solid var(--gilt);outline-offset:2px}
 .wrap{max-width:720px;margin:0 auto;padding:0 16px}
-header.wrap{padding-top:calc(16px + env(safe-area-inset-top))}
-.top{display:flex;align-items:center;gap:12px}
-.top h1{font-size:24px;line-height:1.15;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
-.top img{width:44px;height:44px;border-radius:8px;object-fit:cover}
-.btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:44px}
+/* tegeltableau */
+.tableau{position:relative;overflow:hidden;max-width:720px;height:228px;margin:0 auto;padding-top:env(safe-area-inset-top);box-sizing:content-box;background:#f7fafb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76'%3E%3Cg fill='none' stroke='%239db4d8'%3E%3Cpath d='M.5 0V76M0 .5H76' stroke='%23c3d0e0'/%3E%3Cg stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M4 4q9 1 11 11M4 4q2 7 8 5M4 4q7 2 5 8M72 4q-9 1-11 11M72 4q-2 7-8 5M72 4q-7 2-5 8M4 72q9-1 11-11M4 72q2-7 8-5M4 72q7-2 5-8M72 72q-9-1-11-11M72 72q-2-7-8-5M72 72q-7-2-5-8'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 0 0/76px 76px;border-bottom:6px double var(--acc)}
+.ship{position:absolute;right:0;bottom:0;height:212px;overflow:visible;fill:none;stroke:var(--acc);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.ship .w{fill:#dce6f4}.ship .d{fill:var(--acc)}.ship .h{fill:#5f80c0;stroke:var(--deep)}.ship .l{stroke:#dce6f4}.ship .p{fill:var(--deep);stroke:#dce6f4;stroke-width:.8}.ship .s{fill:#b7cae6;stroke:none}
+.tableau h1{position:absolute;left:16px;bottom:38px;margin:0;font:400 26px/1 var(--fell);color:var(--deep);max-width:calc(100% - 32px);text-shadow:0 0 6px #f7fafb,0 0 6px #f7fafb,0 0 10px #f7fafb}
+.tableau h1 b{display:block;font-weight:400;font-size:62px;line-height:.95;letter-spacing:-.02em}
+.under{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.btn{background:var(--panel);border:1px solid var(--acc);color:var(--acc);border-radius:2px;padding:8px 14px;min-height:44px;font-weight:700}
 .btn:disabled{opacity:.5}
-.dim{color:var(--dim)}.small{font-size:14px}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0 8px;border-block:1px solid var(--line)}
-.kpis div{padding:10px 0 10px 10px;border-left:1px solid var(--line)}
-.kpis div:first-child{border:0;padding-left:0}
-.kpis b{display:block;font-size:20px;line-height:1.2}
-.kpis span{font-size:13px;color:var(--dim)}
-.note{border:1px solid var(--warn);border-radius:8px;padding:12px;margin:12px 0}
+.dim{color:var(--dim)}.small{font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;margin:12px 0 8px;padding:10px 0;border-top:1px solid var(--acc);border-bottom:4px double var(--acc)}
+.kpis b{display:block;font:400 26px/1.1 var(--fell)}
+.kpis span{font-size:15px;color:var(--dim)}
+.note{border:1px solid var(--warn);background:var(--panel);padding:12px;margin:12px 0}
 .note p{margin:0 0 8px}.note p:last-child{margin:0}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 4px}
-.bar h2{margin:0;font-size:18px}
-select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;max-width:60%}
-.row{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 0;min-height:64px}
-.av{width:40px;height:40px;border-radius:50%;object-fit:cover;background:var(--line);display:block}
-.nm{font-weight:650;overflow-wrap:anywhere}
-.r{text-align:right}.r b{display:block}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 4px}
+.bar h2{margin:0;font:400 27px/1.1 var(--fell);color:var(--deep)}
+.bar+.small{margin:0 0 6px!important;max-width:60ch}
+select{background:var(--panel);border:1px solid var(--acc);border-radius:2px;padding:8px 10px;min-height:44px;max-width:56%}
+.row{display:grid;grid-template-columns:46px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 0;min-height:68px}
+.seat{grid-template-columns:36px 46px 1fr auto;gap:10px}
+.rn{font:400 18px/1 var(--fell);color:var(--acc);text-align:right;letter-spacing:-.02em}
+.av{width:46px;height:46px;border-radius:50%;object-fit:cover;background:var(--line);display:block;border:2px solid var(--panel);box-shadow:0 0 0 1.5px var(--line)}
+.seat .av{box-shadow:0 0 0 2.5px var(--gilt)}
+.nm{font-weight:700;font-size:18px;overflow-wrap:anywhere}
+.r{text-align:right}.r b{display:block;font-size:18px}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-.track{height:5px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.track{height:4px;background:var(--line);margin-top:6px;overflow:hidden}
 .track i{display:block;height:100%;background:var(--acc)}
-.battle{background:var(--panel);border-radius:12px;padding:16px;margin:12px 0}
-.battle h3{margin:0;font-size:18px}
+.battle{background:var(--panel);border:1px solid var(--acc);outline:1px solid var(--line);outline-offset:-6px;padding:18px;margin:14px 0}
+.battle h3{margin:0;font:400 23px/1.15 var(--fell);color:var(--deep)}
 .vs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
 .vs>div{border-top:3px solid var(--line);padding-top:8px}
 .vs>.us{border-color:var(--acc)}
-.vs b{font-size:20px;display:block}
-.li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
-details summary{padding:12px 0;min-height:44px;cursor:pointer;color:var(--acc)}
+.vs b{font:400 25px/1.2 var(--fell);display:block}
+.li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+details summary{padding:12px 0;min-height:44px;cursor:pointer;color:var(--acc);font-weight:700}
 a{color:var(--acc)}
-nav{position:fixed;inset:auto 0 0;background:#0b1920;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.seal{float:right;width:84px;height:84px;margin:0 0 8px 12px}
+nav{position:fixed;inset:auto 0 0;background:var(--deep);padding-bottom:env(safe-area-inset-bottom)}
 nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr)}
-nav button{background:none;border:0;border-top:3px solid transparent;padding:16px 2px;font-size:15px;color:var(--dim)}
-nav button[aria-current=page]{color:var(--ink);border-color:var(--acc);font-weight:650}
-dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:100%;max-width:720px;max-height:88dvh;margin:auto auto 0;border-radius:16px 16px 0 0;overflow:auto}
-dialog::backdrop{background:#000a}
+nav button{background:none;border:0;border-top:4px solid transparent;padding:16px 2px;font-size:15.5px;color:#c6d3ea}
+nav button[aria-current=page]{color:#fff;border-color:#e0b252;font-weight:700}
+dialog{border:0;border-top:6px double var(--acc);padding:0;background:var(--panel);color:var(--ink);width:100%;max-width:720px;max-height:88dvh;margin:auto auto 0;overflow:auto}
+dialog::backdrop{background:#0b1740b3}
 .sheet{padding:20px 16px calc(24px + env(safe-area-inset-bottom))}
-.sheet h3{font-size:16px;margin:20px 0 6px}
-.sheet .top h2{margin:0;font-size:22px;flex:1;min-width:0;overflow-wrap:anywhere}
+.sheet h3{font:400 22px/1.2 var(--fell);color:var(--deep);margin:24px 0 6px}
+.top{display:flex;align-items:center;gap:12px}
+.sheet .av{width:64px;height:64px;box-shadow:0 0 0 2.5px var(--gilt)}
+.sheet .top h2{margin:0;font:400 27px/1.1 var(--fell);flex:1;min-width:0;overflow-wrap:anywhere}
 .days{display:flex;align-items:flex-end;gap:4px;height:90px}
-.days i{flex:1;background:var(--acc);min-height:2px;border-radius:2px 2px 0 0}
+.days i{flex:1;background:var(--acc);min-height:2px}
 </style>
 </head>
 <body>
+<div class="tableau"><svg class="ship" viewBox="0 0 216 186" aria-hidden="true"><path d="M72 30V132M118 14V132M160 44V120M40 124L4 98"/><path class="d" d="M72 26Q63 22 55 27T40 27L44 31Q50 34 56 33T72 34Z"/><path class="d" d="M118 10Q109 6 101 11T86 11L90 15Q96 18 102 17T118 18Z"/><path class="d" d="M160 40Q151 36 143 41T128 41L132 45Q138 48 144 47T160 48Z"/><path class="w" d="M59 40L85 40Q87 53.0 90 66Q69.3 57 54 66Q50 54.3 59 40Z"/><path d="M56 40H88M67.5 43Q62.5 53.0 65.7 59.7M77.2 43Q75.2 53.0 79.2 61.5"/><path class="w" d="M52 71L92 71Q94 89.0 97 107Q69.3 98 47 107Q43 90.8 52 71Z"/><path d="M49 71H95M65.0 74Q60.0 89.0 63.2 100.7M80.0 74Q78.0 89.0 82.0 102.5"/><path class="w" d="M105 24L131 24Q133 38.0 136 52Q115.3 43 100 52Q96 39.400000000000006 105 24Z"/><path d="M102 24H134M113.5 27Q108.5 38.0 111.7 45.7M123.2 27Q121.2 38.0 125.2 47.5"/><path class="w" d="M96 57L140 57Q143 79.0 146 101Q115.3 92 90 101Q87 81.2 96 57Z"/><path d="M93 57H143M110.3 60Q105.3 79.0 108.2 94.7M126.8 60Q124.8 79.0 129.2 96.5"/><path class="w" d="M150 54L170 54Q172 66.0 175 78Q157.3 69 145 78Q141 67.2 150 54Z"/><path d="M147 54H173M156.5 57Q151.5 66.0 154.8 71.7M164.0 57Q162.0 66.0 166.0 73.5"/><path class="w" d="M34 119L10 101L18 122Q27 126 34 119Z"/><path d="M148 116L176 78L180 112Z" class="w"/><path d="M118 16L78 34M118 16L160 46M72 32L8 100M72 70L46 122M118 56L96 126M160 80L186 98M118 56L142 124"/><path class="h" d="M30 121Q36 126 52 128L128 130L138 118L166 116L168 104L196 100L192 142Q190 164 172 168L62 168Q38 164 34 140Z"/><path class="l" d="M35 138Q70 145 128 144T193 130M37 149Q80 156 130 155T191 142M170 112L194 108M140 124L193 118"/><rect class="p" x="56" y="147" width="6" height="5"/><rect class="p" x="74" y="148" width="6" height="5"/><rect class="p" x="92" y="149" width="6" height="5"/><rect class="p" x="110" y="149" width="6" height="5"/><rect class="p" x="128" y="148" width="6" height="5"/><rect class="p" x="146" y="146" width="6" height="5"/><rect class="p" x="164" y="143" width="6" height="5"/><rect class="p" x="180" y="140" width="6" height="5"/><rect class="p" x="174" y="108" width="5" height="5"/><rect class="p" x="183" y="108" width="5" height="5"/><path class="s" d="M-234 166Q-225 158 -216 166T-198 166T-180 166T-162 166T-144 166T-126 166T-108 166T-90 166T-72 166T-54 166T-36 166T-18 166T0 166T18 166T36 166T54 166T72 166T90 166T108 166T126 166T144 166T162 166T180 166T198 166T216 166T234 166T252 166V186H-234Z"/><path d="M-234 166Q-225 158 -216 166T-198 166T-180 166T-162 166T-144 166T-126 166T-108 166T-90 166T-72 166T-54 166T-36 166T-18 166T0 166T18 166T36 166T54 166T72 166T90 166T108 166T126 166T144 166T162 166T180 166T198 166T216 166T234 166T252 166M-226 177Q-218 171 -210 177T-194 177M-170 175Q-162 169 -154 175T-138 175M-112 178Q-104 172 -96 178T-80 178M-58 176Q-50 170 -42 176T-26 176M10 177Q18 171 26 177T42 177M66 176Q74 170 82 176T98 176M138 178Q146 172 154 178T170 178M184 175Q192 169 200 175T216 175"/><path d="M20 44q5-5 9 0q4-5 9 0M34 60q4-4 7 0q3-4 7 0M196 62q4-4 7 0q3-4 7 0"/></svg><h1 id="title">MU-overzicht</h1></div>
 <header class="wrap">
-  <div class="top"><span id="logo"></span><h1 id="title">MU-overzicht</h1><button class="btn" id="refresh">Vernieuw</button></div>
-  <div id="status" class="dim small" role="status" style="margin-top:6px"></div>
+  <div class="under"><div id="status" class="dim small" role="status"></div><button class="btn" id="refresh">Vernieuw</button></div>
   <div id="kpis"></div>
   <div id="msg"></div>
 </header>
@@ -233,21 +245,25 @@ const status = t => $("#status").textContent = t;
 function render() {
   document.querySelectorAll("nav button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   if (!S.mu) return;
-  $("#title").textContent = document.title = S.mu.name;
-  $("#logo").innerHTML = img(S.mu.avatarUrl);
+  document.title = S.mu.name;
+  const [, voor, cijfer] = S.mu.name.match(/^(.*?)\s*([IVXLC]{2,})$/) || [, S.mu.name, ""];
+  $("#title").innerHTML = esc(voor) + (cijfer ? ` <b>${esc(cijfer)}</b>` : "");
   const w = S.mu.rankings?.muWeeklyDamages;
-  $("#kpis").innerHTML = `<div class="kpis"><div><b>${S.mu.members.length}</b><span>leden</span></div><div><b>${S.users.filter(u => hoursAgo(u.dates?.lastConnectionAt) < 24).length}</b><span>online &lt;24u</span></div><div><b>${S.users.filter(u => ready(u).ok).length}</b><span>klaar</span></div><div><b>${short(w?.value)}</b><span>week${w ? ", #" + num(w.rank) : ""}</span></div></div>`;
+  $("#kpis").innerHTML = `<div class="kpis"><div><b>${S.mu.members.length}</b><span>leden</span></div><div><b>${S.users.filter(u => hoursAgo(u.dates?.lastConnectionAt) < 24).length}</b><span>online &lt;24u</span></div><div><b>${S.users.filter(u => ready(u).ok).length}</b><span>zeilklaar</span></div><div><b>${short(w?.value)}</b><span>week${w ? ", #" + num(w.rank) : ""}</span></div></div>`;
   $("#main").innerHTML = {leden: vMembers, gevechten: vBattles, gereed: vReady, rapport: vReport}[tab]();
 }
-const row = (u, sub, right) => `<button class="row" data-user="${esc(u._id)}">${img(u.avatarUrl)}<span><span class="nm">${esc(u.username)}</span><span class="small dim" style="display:block">${sub}</span></span><span class="r">${right}</span></button>`;
+const roman = n => { let o = ""; for (const [v, c] of [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]) while (n >= v) { o += c; n -= v; } return o; };
+const row = (u, sub, right, seat) => `<button class="row${seat ? " seat" : ""}" data-user="${esc(u._id)}">${seat ? `<span class="rn">${roman(seat)}</span>` : ""}${img(u.avatarUrl)}<span><span class="nm">${esc(u.username)}</span><span class="small dim" style="display:block">${sub}</span></span><span class="r">${right}</span></button>`;
 function vMembers() {
   const g = u => growth(u)?.dmg ?? -1, val = {week, total: u => u.stats?.damagesCount ?? 0, last: u => hoursAgo(u.dates?.lastConnectionAt), grow: g}[sort];
   const list = [...S.users].sort((a, b) => val(b) - val(a)), max = Math.max(1, ...list.map(week));
   const opt = (v, t) => `<option value="${v}"${sort === v ? " selected" : ""}>${t}</option>`;
-  return `<div class="bar"><h2>Leden</h2><select id="sort" aria-label="Sorteren">${opt("week", "Schade deze week")}${opt("grow", "Gemeten, max. 7 dagen")}${opt("total", "Totale schade")}${opt("last", "Langst afwezig")}</select></div>` + list.map(u => {
+  return `<div class="bar"><h2>${sort === "week" ? "De zeventien zetels" : "Alle leden"}</h2><select id="sort" aria-label="Sorteren">${opt("week", "Schade deze week")}${opt("grow", "Gemeten, max. 7 dagen")}${opt("total", "Totale schade")}${opt("last", "Langst afwezig")}</select></div>${sort === "week" ? `<p class="small dim">Wie deze week de meeste schade doet, bezet een zetel in het college. Zonder schade geen zetel.</p>` : ""}` + list.map((u, i) => {
+    const has = x => sort === "week" && x >= 0 && x < 17 && week(list[x]) > 0, seat = has(i) ? i + 1 : 0;
+    const split = sort === "week" && !seat && (i === 0 || has(i - 1)) ? `<div class="bar"><h2>Hoofdparticipanten</h2></div><p class="small dim">Zij adviseren, maar hebben deze week nog geen zetel.</p>` : "";
     const h = hoursAgo(u.dates?.lastConnectionAt), cls = h > INACTIVE_H ? "bad" : h > 24 ? "warn" : "", gr = growth(u);
     const [v, l] = sort === "total" ? [u.stats?.damagesCount, "totaal"] : sort === "grow" ? [gr?.dmg, gr ? "sinds " + gr.from.slice(8) + "-" + gr.from.slice(5, 7) : "geen meting"] : [week(u), "deze week"];
-    return row(u, `Niveau ${num(u.leveling?.level)}, <span class="${cls}">${ago(u.dates?.lastConnectionAt)}</span><span class="track" style="display:block"><i style="width:${100 * week(u) / max}%"></i></span>`, `<b>${short(v)}</b><span class="small dim">${l}</span>`);
+    return split + row(u, `Niveau ${num(u.leveling?.level)}, <span class="${cls}">${ago(u.dates?.lastConnectionAt)}</span><span class="track" style="display:block"><i style="width:${100 * week(u) / max}%"></i></span>`, `<b>${short(v)}</b><span class="small dim">${l}</span>`, seat);
   }).join("");
 }
 function vBattles() {
@@ -262,15 +278,15 @@ function vBattles() {
     <div class="li"><span>Schade van onze MU</span><b>${b.mu ? short(b.mu.value) + ", #" + num(b.mu.rank) : "niet in top 100"}</b></div>
     ${b.bounty ? `<div class="li"><span>Bounty per 1.000 schade</span><b>${esc(b.bounty.toLocaleString("nl-NL", {maximumFractionDigits: 4}))} (${b.pool >= 1 ? "pot " + num(b.pool) : "pot leeg"})</b></div>` : ""}
     <details><summary>${b.hits.length} van ${S.users.length} leden vochten mee</summary>${b.hits.map(h => `<div class="li"><span>${esc(by[h.user]?.username || "Onbekend")}</span><b>${short(h.value)}</b></div>`).join("")}</details>
-    <details><summary>Nog niet gevochten (${idle.length})</summary>${b.complete ? "" : `<p class="small warn">De ranglijst is niet volledig opgehaald, dus hier kunnen leden staan die wel vochten.</p>`}${idle.map(u => { const r = ready(u); return `<div class="li"><span>${esc(u.username)}</span><span class="${r.ok ? "ok" : "dim"}">${r.ok ? "klaar" : esc(r.why.join(", "))}</span></div>`; }).join("")}</details>
+    <details><summary>Nog niet gevochten (${idle.length})</summary>${b.complete ? "" : `<p class="small warn">De ranglijst is niet volledig opgehaald, dus hier kunnen leden staan die wel vochten.</p>`}${idle.map(u => { const r = ready(u); return `<div class="li"><span>${esc(u.username)}</span><span class="${r.ok ? "ok" : "dim"}">${r.ok ? "zeilklaar" : esc(r.why.join(", "))}</span></div>`; }).join("")}</details>
     <a href="https://app.warera.io/battle/${esc(b.id)}" target="_blank" rel="noopener">Open in WarEra</a></section>`;
   }).join("");
 }
 function vReady() {
   const list = S.users.map(u => ({u, r: ready(u)})).sort((a, b) => b.r.ok - a.r.ok || b.r.pct - a.r.pct);
-  return `<div class="bar"><h2>Gereedheid</h2></div><p class="small dim" style="margin:0">Klaar betekent: minstens ${HP_READY}% health, een wapen en geen pil-debuff.</p>` + list.map(({u, r}) => row(u,
+  return `<div class="bar"><h2>Gereedheid</h2></div><p class="small dim" style="margin:0">Zeilklaar betekent: minstens ${HP_READY}% health, een wapen en geen pil-debuff.</p>` + list.map(({u, r}) => row(u,
     `${build(u)}% gevechtsbuild${r.pill ? `, <span class="ok">pil actief</span>` : ""}${r.missing.length ? `, mist ${r.missing.map(s => SLOTS[s].toLowerCase()).join(", ")}` : ""}<span class="track" style="display:block"><i style="width:${Math.min(100, r.pct)}%"></i></span>`,
-    `<b class="${r.ok ? "ok" : "bad"}">${r.ok ? "Klaar" : "Niet klaar"}</b><span class="small dim">${r.debuff ? "pil-debuff" : !u.equipment?.weapon ? "geen wapen" : "health " + r.pct + "%"}</span>`)).join("");
+    `<b class="${r.ok ? "ok" : "bad"}">${r.ok ? "Zeilklaar" : "Niet klaar"}</b><span class="small dim">${r.debuff ? "pil-debuff" : !u.equipment?.weapon ? "geen wapen" : "health " + r.pct + "%"}</span>`)).join("");
 }
 const rich = t => t.replace(/\\(.)/g, (_, c) => String.fromCharCode(0xE000 + c.charCodeAt(0))).split("**").map((p, i) => {
   p = esc(p.replace(/[\uE000-\uE0FF]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xE000)));
@@ -278,11 +294,11 @@ const rich = t => t.replace(/\\(.)/g, (_, c) => String.fromCharCode(0xE000 + c.c
 }).join("");
 function vReport() {
   const all = S.reports || {}, keys = Object.keys(all).sort().reverse();
-  if (!keys.length) return `<div class="bar"><h2>Weekrapport</h2></div><p class="dim">Er is nog geen rapport, of het kon niet worden opgehaald. Tik op Vernieuw om het opnieuw te proberen.</p>`;
+  if (!keys.length) return `<div class="bar"><h2>Generale missive</h2></div><p class="dim">Er is nog geen rapport, of het kon niet worden opgehaald. Tik op Vernieuw om het opnieuw te proberen.</p>`;
   const k = keys.includes(week0) ? week0 : keys[0], r = all[k], live = Date.now() < +new Date(k) + 7 * 864e5;
   const at = new Date(r.at).toLocaleString("nl-NL", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"});
-  return `<div class="bar"><h2>Weekrapport</h2>${keys.length > 1 ? `<select id="week" aria-label="Week kiezen">${keys.map(x => `<option value="${esc(x)}"${x === k ? " selected" : ""}>${esc(all[x].period)}</option>`).join("")}</select>` : ""}</div>
-  <p class="small dim" style="margin:0">${esc(r.period)}. ${live ? "Tussenstand" : "Eindstand"} van ${esc(at)}.</p><p>${rich(r.sum)}</p>` +
+  return `<div class="bar"><h2>Generale missive</h2>${keys.length > 1 ? `<select id="week" aria-label="Week kiezen">${keys.map(x => `<option value="${esc(x)}"${x === k ? " selected" : ""}>${esc(all[x].period)}</option>`).join("")}</select>` : ""}</div>
+  ${live ? "" : `<svg class="seal" viewBox="0 0 84 84" role="img" aria-label="Verzegeld: dit is de eindstand"><path d="M42 3c9 0 11 5 18 8s13 5 15 13-2 11 2 19-1 14-7 18-6 12-14 14-11-1-19 4-14-1-20-5-11-6-12-14 1-11-1-19 3-13 8-18 7-12 15-13 8-7 15-7z" fill="#a3262a"/><circle cx="42" cy="42" r="27" fill="none" stroke="#7d171b" stroke-width="3"/><circle cx="42" cy="41" r="27" fill="none" stroke="#cf6a66" stroke-width="1"/><text x="42" y="50" text-anchor="middle" font-family="IM Fell Double Pica,Georgia,serif" font-size="23" fill="#fbe9e6">XVII</text></svg>`}<p class="small dim" style="margin:0">Weekrapport van ${esc(r.period)}. ${live ? "Tussenstand" : "Eindstand"} van ${esc(at)}.</p><p>${rich(r.sum)}</p>` +
     r.fields.map(f => `<section class="battle"><h3>${esc(f.name)}</h3>${f.value.split("\n").map(l => `<p style="margin:8px 0 0">${rich(l)}</p>`).join("")}</section>`).join("") + vWealth(r.wealth);
 }
 function spark(v) {
@@ -306,7 +322,7 @@ async function openUser(id) {
   dlg.innerHTML = `<div class="sheet"><div class="top">${img(u.avatarUrl)}<h2>${esc(u.username)}</h2><button class="btn" id="close">Sluit</button></div>
   <h3>Activiteit</h3>${li("Rol", role)}${li("Laatst online", ago(u.dates?.lastConnectionAt))}${li("Schade deze week", num(week(u)))}${li("Totale schade", num(u.stats?.damagesCount))}${li("In MU geïnvesteerd", num(S.mu.investedMoneyByUsers?.[id] ?? 0))}
   <h3>Schade per dag</h3>${d.length > 1 ? `<div class="days" role="img" aria-label="${esc(d.map(x => x[0] + ": " + num(x[1])).join("; "))}">${d.map(x => `<i style="height:${100 * x[1] / max}%"></i>`).join("")}</div><div class="small dim" style="display:flex;justify-content:space-between"><span>${d[0][0]}</span><span>hoogste dag ${short(max)}</span><span>vandaag</span></div>` : `<p class="small dim">De historie wordt vanaf nu opgebouwd. Vanaf morgen zie je hier een grafiek.</p>`}
-  <h3>Gereedheid</h3>${li("Status", r.ok ? "Klaar" : esc(r.why.join(", ")))}${li("Health", num(u.skills?.health?.currentBarValue) + " / " + num(u.skills?.health?.total))}${r.full ? li("Vol over", num(Math.ceil(r.full)) + " uur") : ""}${li("Honger", num(u.skills?.hunger?.currentBarValue) + " / " + num(u.skills?.hunger?.total))}${li("Pil", r.pill ? "actief" : r.debuff ? "debuff" : "geen")}${li("Munitie", esc({lightAmmo: "licht", ammo: "normaal", heavyAmmo: "zwaar"}[r.ammo] || r.ammo || "geen"))}
+  <h3>Gereedheid</h3>${li("Status", r.ok ? "Zeilklaar" : esc(r.why.join(", ")))}${li("Health", num(u.skills?.health?.currentBarValue) + " / " + num(u.skills?.health?.total))}${r.full ? li("Vol over", num(Math.ceil(r.full)) + " uur") : ""}${li("Honger", num(u.skills?.hunger?.currentBarValue) + " / " + num(u.skills?.hunger?.total))}${li("Pil", r.pill ? "actief" : r.debuff ? "debuff" : "geen")}${li("Munitie", esc({lightAmmo: "licht", ammo: "normaal", heavyAmmo: "zwaar"}[r.ammo] || r.ammo || "geen"))}
   <h3>Uitrusting</h3><div id="eq" class="dim">Wordt opgehaald…</div>
   <h3>Build: ${build(u)}% gevecht</h3>${Object.entries(u.skills || {}).filter(([, s]) => s.level).sort((a, b) => b[1].level - a[1].level).map(([k, s]) => li(LABEL[k] || esc(k), "niveau " + num(s.level))).join("")}
   <p><a href="https://app.warera.io/user/${esc(id)}" target="_blank" rel="noopener">Open in WarEra</a></p></div>`;
