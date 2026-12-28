@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14296b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://media.warera.io; connect-src 'self' https://api2.warera.io https://raw.githubusercontent.com https://zsnbuueqefildmggrogh.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>MU-overzicht</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;700&family=IM+Fell+Double+Pica&display=swap">
@@ -57,8 +58,8 @@ details summary{padding:12px 0;min-height:44px;cursor:pointer;color:var(--acc);f
 a{color:var(--acc)}
 .seal{float:right;width:84px;height:84px;margin:0 0 8px 12px}
 nav{position:fixed;inset:auto 0 0;background:var(--deep);padding-bottom:env(safe-area-inset-bottom)}
-nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr)}
-nav button{background:none;border:0;border-top:4px solid transparent;padding:16px 2px;font-size:15.5px;color:#c6d3ea}
+nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(5,auto)}
+nav button{background:none;border:0;border-top:4px solid transparent;padding:16px 6px;font-size:14.5px;color:#c6d3ea}
 nav button[aria-current=page]{color:#fff;border-color:#e0b252;font-weight:700}
 dialog{border:0;border-top:6px double var(--acc);padding:0;background:var(--panel);color:var(--ink);width:100%;max-width:720px;max-height:88dvh;margin:auto auto 0;overflow:auto}
 dialog::backdrop{background:#0b1740b3}
@@ -69,6 +70,17 @@ dialog::backdrop{background:#0b1740b3}
 .sheet .top h2{margin:0;font:400 27px/1.1 var(--fell);flex:1;min-width:0;overflow-wrap:anywhere}
 .days{display:flex;align-items:flex-end;gap:4px;height:90px}
 .days i{flex:1;background:var(--acc);min-height:2px}
+.delen{display:flex;gap:18px;overflow-x:auto;border-bottom:1px solid var(--acc);margin-top:8px}
+.delen button{background:none;border:0;border-bottom:4px solid transparent;padding:12px 0;min-height:44px;white-space:nowrap;color:var(--dim)}
+.delen button[aria-current]{border-color:var(--acc);color:var(--deep);font-weight:700}
+.formulier{display:grid;gap:12px;margin-top:16px}
+.formulier label{display:grid;gap:4px;font-weight:700}
+.formulier input,.formulier textarea,.formulier select{width:100%;min-width:0;font:inherit;font-weight:400;color:inherit;background:#fff;border:1px solid var(--acc);border-radius:2px;padding:10px;min-height:44px}
+.formulier .btn{justify-self:start}
+.vink{display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0;overflow-wrap:anywhere;padding:4px 0}
+.vink input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--acc)}
+.klein{padding:6px 10px;font-size:15px;flex:none;align-self:flex-start}
+@media(max-width:350px){nav button{font-size:12.5px}}
 </style>
 </head>
 <body>
@@ -80,9 +92,11 @@ dialog::backdrop{background:#0b1740b3}
 </header>
 <main class="wrap" id="main"></main>
 <nav aria-label="Onderdelen"><div>
-  <button data-tab="leden">Leden</button><button data-tab="gevechten">Gevechten</button><button data-tab="gereed">Gereedheid</button><button data-tab="rapport">Rapport</button>
+  <button data-tab="leden">Leden</button><button data-tab="gevechten">Gevechten</button><button data-tab="gereed">Gereedheid</button><button data-tab="rapport">Rapport</button><button data-tab="kajuit">Kajuit</button>
 </div></nav>
 <dialog id="dlg" aria-label="Lid"></dialog>
+<dialog id="verg" aria-label="Notulen"></dialog>
+<script src="kajuit.js"></script>
 <script>
 "use strict";
 /* ---------- instellingen ---------- */
@@ -243,15 +257,19 @@ async function loadBattles() {
 
 /* ---------- weergave ---------- */
 const status = t => $("#status").textContent = t;
-function render() {
+function render(nu) {
   document.querySelectorAll("nav button").forEach(b => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
-  if (!S.mu) return;
+  if (tab === "kajuit") {   // niet overschrijven terwijl iemand een formulier invult
+    const bezig = [...$("#main").querySelectorAll("input:not([type=checkbox]),textarea")].some(i => i.value !== i.defaultValue);
+    if (nu || !bezig || !$("#main").querySelector(".delen")) $("#main").innerHTML = vKajuit();
+  }
+  if (!S.mu) { if (tab !== "kajuit") $("#main").innerHTML = ""; return; }
   document.title = S.mu.name;
   const [, voor, cijfer] = S.mu.name.match(/^(.*?)\s*([IVXLC]{2,})$/) || [, S.mu.name, ""];
   $("#title").innerHTML = esc(voor) + (cijfer ? ` <b>${esc(cijfer)}</b>` : "");
   const w = S.mu.rankings?.muWeeklyDamages;
   $("#kpis").innerHTML = `<div class="kpis"><div><b>${S.mu.members.length}</b><span>leden</span></div><div><b>${S.users.filter(u => hoursAgo(u.dates?.lastConnectionAt) < 24).length}</b><span>online &lt;24u</span></div><div><b>${S.users.filter(u => ready(u).ok).length}</b><span>zeilklaar</span></div><div><b>${short(w?.value)}</b><span>week${w ? ", #" + num(w.rank) : ""}</span></div></div>`;
-  $("#main").innerHTML = {leden: vMembers, gevechten: vBattles, gereed: vReady, rapport: vReport}[tab]();
+  if (tab !== "kajuit") $("#main").innerHTML = {leden: vMembers, gevechten: vBattles, gereed: vReady, rapport: vReport}[tab]();
 }
 const roman = n => { let o = ""; for (const [v, c] of [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]) while (n >= v) { o += c; n -= v; } return o; };
 const row = (u, sub, right, seat) => `<button class="row${seat ? " seat" : ""}" data-user="${esc(u._id)}">${seat ? `<span class="rn">${roman(seat)}</span>` : ""}${img(u.avatarUrl)}<span><span class="nm">${esc(u.username)}</span><span class="small dim" style="display:block">${sub}</span></span><span class="r">${right}</span></button>`;
@@ -350,13 +368,14 @@ function demo() {
 }
 
 /* ---------- bediening ---------- */
-document.querySelector("nav").onclick = e => { const t = e.target.dataset.tab; if (t) { tab = t; render(); scrollTo(0, 0); } };
+document.querySelector("nav").onclick = e => { const t = e.target.dataset.tab; if (t) { tab = t; render(); scrollTo(0, 0); if (t === "kajuit") kLaad(); } };
 $("#main").onclick = e => { const b = e.target.closest("[data-user]"); if (b) openUser(b.dataset.user); };
 $("#main").onchange = e => { if (e.target.id === "sort") { sort = e.target.value; render(); } if (e.target.id === "week") { week0 = e.target.value; render(); } };
 $("#dlg").onclick = e => { if (e.target.id === "dlg") e.target.close(); };
-$("#refresh").onclick = load;
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.at && !S.demo && Date.now() - S.at > 3e5 && !$("#dlg").open) load(); });
-render(); load();
+$("#refresh").onclick = () => { load(); if (tab === "kajuit") kLaad(); };
+$("#verg").addEventListener("cancel", e => { e.preventDefault(); kSluit(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.at && !S.demo && Date.now() - S.at > 3e5 && !$("#dlg").open && !$("#verg").open) load(); });
+render(); load(); kStart();
 </script>
 </body>
 </html>

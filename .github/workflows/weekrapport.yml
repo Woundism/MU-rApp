@@ -17,6 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - name: Kajuit wakker houden   # gratis Supabase pauzeert na een week stilte
+        continue-on-error: true
+        run: |
+          for i in 1 2 3; do curl -fsS -m 20 -X POST https://zsnbuueqefildmggrogh.supabase.co/rest/v1/rpc/wakker -H "apikey: sb_publishable_VMBQSfwSRLq8nqvcxIyVAA_53SnrmF3" -H "content-type: application/json" -d '{}'; echo; sleep 2; done
       - uses: actions/checkout@v4
       - name: Rapport maken
         env:
