@@ -171,7 +171,8 @@ function ready(u) {
   if (pct < HP_READY) why.push(`health ${pct}%`);
   const missing = Object.keys(SLOTS).filter(s => s !== "weapon" && !e[s]);
   const full = h.hourlyBarRegen ? Math.max(0, (h.total - (h.currentBarValue ?? 0)) / h.hourlyBarRegen) : null;
-  return {ok: !why.length, why, pct, pill, debuff, missing, full, ammo: e.ammo};
+  const st = pill ? 0 : why.length ? 2 : 1;   // een actieve pil betekent: nu aan het vechten
+  return {st, label: ["In gevecht", "Zeilklaar", "Niet klaar"][st], cls: ["warn", "ok", "bad"][st], ok: st === 1, why, pct, pill, debuff, missing, full, ammo: e.ammo};
 }
 
 /* ---------- gegevens laden ---------- */
@@ -278,15 +279,15 @@ function vBattles() {
     <div class="li"><span>Schade van onze MU</span><b>${b.mu ? short(b.mu.value) + ", #" + num(b.mu.rank) : "niet in top 100"}</b></div>
     ${b.bounty ? `<div class="li"><span>Bounty per 1.000 schade</span><b>${esc(b.bounty.toLocaleString("nl-NL", {maximumFractionDigits: 4}))} (${b.pool >= 1 ? "pot " + num(b.pool) : "pot leeg"})</b></div>` : ""}
     <details><summary>${b.hits.length} van ${S.users.length} leden vochten mee</summary>${b.hits.map(h => `<div class="li"><span>${esc(by[h.user]?.username || "Onbekend")}</span><b>${short(h.value)}</b></div>`).join("")}</details>
-    <details><summary>Nog niet gevochten (${idle.length})</summary>${b.complete ? "" : `<p class="small warn">De ranglijst is niet volledig opgehaald, dus hier kunnen leden staan die wel vochten.</p>`}${idle.map(u => { const r = ready(u); return `<div class="li"><span>${esc(u.username)}</span><span class="${r.ok ? "ok" : "dim"}">${r.ok ? "zeilklaar" : esc(r.why.join(", "))}</span></div>`; }).join("")}</details>
+    <details><summary>Nog niet gevochten (${idle.length})</summary>${b.complete ? "" : `<p class="small warn">De ranglijst is niet volledig opgehaald, dus hier kunnen leden staan die wel vochten.</p>`}${idle.map(u => { const r = ready(u); return `<div class="li"><span>${esc(u.username)}</span><span class="${r.st < 2 ? r.cls : "dim"}">${r.st < 2 ? r.label.toLowerCase() : esc(r.why.join(", "))}</span></div>`; }).join("")}</details>
     <a href="https://app.warera.io/battle/${esc(b.id)}" target="_blank" rel="noopener">Open in WarEra</a></section>`;
   }).join("");
 }
 function vReady() {
-  const list = S.users.map(u => ({u, r: ready(u)})).sort((a, b) => b.r.ok - a.r.ok || b.r.pct - a.r.pct);
-  return `<div class="bar"><h2>Gereedheid</h2></div><p class="small dim" style="margin:0">Zeilklaar betekent: minstens ${HP_READY}% health, een wapen en geen pil-debuff.</p>` + list.map(({u, r}) => row(u,
+  const list = S.users.map(u => ({u, r: ready(u)})).sort((a, b) => a.r.st - b.r.st || b.r.pct - a.r.pct);
+  return `<div class="bar"><h2>Gereedheid</h2></div><p class="small dim" style="margin:0">In gevecht betekent: er is een pil actief. Zeilklaar betekent: minstens ${HP_READY}% health, een wapen en geen pil-debuff.</p>` + list.map(({u, r}) => row(u,
     `${build(u)}% gevechtsbuild${r.pill ? `, <span class="ok">pil actief</span>` : ""}${r.missing.length ? `, mist ${r.missing.map(s => SLOTS[s].toLowerCase()).join(", ")}` : ""}<span class="track" style="display:block"><i style="width:${Math.min(100, r.pct)}%"></i></span>`,
-    `<b class="${r.ok ? "ok" : "bad"}">${r.ok ? "Zeilklaar" : "Niet klaar"}</b><span class="small dim">${r.debuff ? "pil-debuff" : !u.equipment?.weapon ? "geen wapen" : "health " + r.pct + "%"}</span>`)).join("");
+    `<b class="${r.cls}">${r.label}</b><span class="small dim">${r.debuff ? "pil-debuff" : !u.equipment?.weapon ? "geen wapen" : "health " + r.pct + "%"}</span>`)).join("");
 }
 const rich = t => t.replace(/\\(.)/g, (_, c) => String.fromCharCode(0xE000 + c.charCodeAt(0))).split("**").map((p, i) => {
   p = esc(p.replace(/[\uE000-\uE0FF]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xE000)));
@@ -322,7 +323,7 @@ async function openUser(id) {
   dlg.innerHTML = `<div class="sheet"><div class="top">${img(u.avatarUrl)}<h2>${esc(u.username)}</h2><button class="btn" id="close">Sluit</button></div>
   <h3>Activiteit</h3>${li("Rol", role)}${li("Laatst online", ago(u.dates?.lastConnectionAt))}${li("Schade deze week", num(week(u)))}${li("Totale schade", num(u.stats?.damagesCount))}${li("In MU geïnvesteerd", num(S.mu.investedMoneyByUsers?.[id] ?? 0))}
   <h3>Schade per dag</h3>${d.length > 1 ? `<div class="days" role="img" aria-label="${esc(d.map(x => x[0] + ": " + num(x[1])).join("; "))}">${d.map(x => `<i style="height:${100 * x[1] / max}%"></i>`).join("")}</div><div class="small dim" style="display:flex;justify-content:space-between"><span>${d[0][0]}</span><span>hoogste dag ${short(max)}</span><span>vandaag</span></div>` : `<p class="small dim">De historie wordt vanaf nu opgebouwd. Vanaf morgen zie je hier een grafiek.</p>`}
-  <h3>Gereedheid</h3>${li("Status", r.ok ? "Zeilklaar" : esc(r.why.join(", ")))}${li("Health", num(u.skills?.health?.currentBarValue) + " / " + num(u.skills?.health?.total))}${r.full ? li("Vol over", num(Math.ceil(r.full)) + " uur") : ""}${li("Honger", num(u.skills?.hunger?.currentBarValue) + " / " + num(u.skills?.hunger?.total))}${li("Pil", r.pill ? "actief" : r.debuff ? "debuff" : "geen")}${li("Munitie", esc({lightAmmo: "licht", ammo: "normaal", heavyAmmo: "zwaar"}[r.ammo] || r.ammo || "geen"))}
+  <h3>Gereedheid</h3>${li("Status", r.st < 2 ? r.label : esc(r.why.join(", ")))}${li("Health", num(u.skills?.health?.currentBarValue) + " / " + num(u.skills?.health?.total))}${r.full ? li("Vol over", num(Math.ceil(r.full)) + " uur") : ""}${li("Honger", num(u.skills?.hunger?.currentBarValue) + " / " + num(u.skills?.hunger?.total))}${li("Pil", r.pill ? "actief" : r.debuff ? "debuff" : "geen")}${li("Munitie", esc({lightAmmo: "licht", ammo: "normaal", heavyAmmo: "zwaar"}[r.ammo] || r.ammo || "geen"))}
   <h3>Uitrusting</h3><div id="eq" class="dim">Wordt opgehaald…</div>
   <h3>Build: ${build(u)}% gevecht</h3>${Object.entries(u.skills || {}).filter(([, s]) => s.level).sort((a, b) => b[1].level - a[1].level).map(([k, s]) => li(LABEL[k] || esc(k), "niveau " + num(s.level))).join("")}
   <p><a href="https://app.warera.io/user/${esc(id)}" target="_blank" rel="noopener">Open in WarEra</a></p></div>`;
