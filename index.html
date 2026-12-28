@@ -47,8 +47,8 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:8px;pa
 details summary{padding:12px 0;min-height:44px;cursor:pointer;color:var(--acc)}
 a{color:var(--acc)}
 nav{position:fixed;inset:auto 0 0;background:#0b1920;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr)}
-nav button{background:none;border:0;border-top:3px solid transparent;padding:16px 4px;color:var(--dim)}
+nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{background:none;border:0;border-top:3px solid transparent;padding:16px 2px;font-size:15px;color:var(--dim)}
 nav button[aria-current=page]{color:var(--ink);border-color:var(--acc);font-weight:650}
 dialog{border:0;padding:0;background:var(--panel);color:var(--ink);width:100%;max-width:720px;max-height:88dvh;margin:auto auto 0;border-radius:16px 16px 0 0;overflow:auto}
 dialog::backdrop{background:#000a}
@@ -68,7 +68,7 @@ dialog::backdrop{background:#000a}
 </header>
 <main class="wrap" id="main"></main>
 <nav aria-label="Onderdelen"><div>
-  <button data-tab="leden">Leden</button><button data-tab="gevechten">Gevechten</button><button data-tab="gereed">Gereedheid</button>
+  <button data-tab="leden">Leden</button><button data-tab="gevechten">Gevechten</button><button data-tab="gereed">Gereedheid</button><button data-tab="rapport">Rapport</button>
 </div></nav>
 <dialog id="dlg" aria-label="Lid"></dialog>
 <script>
@@ -112,14 +112,14 @@ async function batch(calls) {
 
 /* ---------- historie: eerste meting per dag ---------- */
 let hist = store.get("mu_hist", {});
-async function loadRemoteHistory() {
+async function repoFile(file) {
   const m = location.hostname.match(/^([\w-]+)\.github\.io$/);
-  if (!m) return;
+  if (!m) return null;
   const repo = location.pathname.split("/")[1] || location.hostname;
   try {
-    const r = await fetch(`https://raw.githubusercontent.com/${m[1]}/${repo}/HEAD/history.json`, {cache: "no-store"});
-    if (r.ok) hist = {...hist, ...await r.json()};
-  } catch {}
+    const r = await fetch(`https://raw.githubusercontent.com/${m[1]}/${repo}/HEAD/${file}`, {cache: "no-store"});
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
 }
 function saveSnapshot() {
   if (!hist[day()]) hist[day()] = Object.fromEntries(S.users.map(u => [u._id, u.stats?.damagesCount ?? 0]));
@@ -163,7 +163,7 @@ function ready(u) {
 }
 
 /* ---------- gegevens laden ---------- */
-let S = {mu: null, users: [], battles: null, at: 0, demo: false}, tab = "leden", sort = "week", busy = false;
+let S = {mu: null, users: [], battles: null, at: 0, demo: false}, tab = "leden", sort = "week", week0 = "", busy = false;
 async function load() {
   if (busy) return;
   busy = true; $("#refresh").disabled = true; $("#msg").innerHTML = "";
@@ -172,8 +172,9 @@ async function load() {
     const [mu] = await batch([["mu.getById", {muId: MU_ID}]]);
     if (!mu) throw new Error("De MU is niet gevonden.");
     const users = (await batch(mu.members.map(id => ["user.getUserById", {userId: id}]))).filter(Boolean);
-    await loadRemoteHistory();
-    S = {...S, mu, users, demo: false, at: Date.now()};
+    const [h, reports] = await Promise.all([repoFile("history.json"), repoFile("reports.json")]);
+    hist = {...hist, ...h};
+    S = {...S, mu, users, reports: reports || S.reports, demo: false, at: Date.now()};
     saveSnapshot(); render();
     status("Gevechten ophalen…");
     S.battles = await loadBattles(); render();
@@ -236,7 +237,7 @@ function render() {
   $("#logo").innerHTML = img(S.mu.avatarUrl);
   const w = S.mu.rankings?.muWeeklyDamages;
   $("#kpis").innerHTML = `<div class="kpis"><div><b>${S.mu.members.length}</b><span>leden</span></div><div><b>${S.users.filter(u => hoursAgo(u.dates?.lastConnectionAt) < 24).length}</b><span>online &lt;24u</span></div><div><b>${S.users.filter(u => ready(u).ok).length}</b><span>klaar</span></div><div><b>${short(w?.value)}</b><span>week${w ? ", #" + num(w.rank) : ""}</span></div></div>`;
-  $("#main").innerHTML = {leden: vMembers, gevechten: vBattles, gereed: vReady}[tab]();
+  $("#main").innerHTML = {leden: vMembers, gevechten: vBattles, gereed: vReady, rapport: vReport}[tab]();
 }
 const row = (u, sub, right) => `<button class="row" data-user="${esc(u._id)}">${img(u.avatarUrl)}<span><span class="nm">${esc(u.username)}</span><span class="small dim" style="display:block">${sub}</span></span><span class="r">${right}</span></button>`;
 function vMembers() {
@@ -271,6 +272,19 @@ function vReady() {
     `${build(u)}% gevechtsbuild${r.pill ? `, <span class="ok">pil actief</span>` : ""}${r.missing.length ? `, mist ${r.missing.map(s => SLOTS[s].toLowerCase()).join(", ")}` : ""}<span class="track" style="display:block"><i style="width:${Math.min(100, r.pct)}%"></i></span>`,
     `<b class="${r.ok ? "ok" : "bad"}">${r.ok ? "Klaar" : "Niet klaar"}</b><span class="small dim">${r.debuff ? "pil-debuff" : !u.equipment?.weapon ? "geen wapen" : "health " + r.pct + "%"}</span>`)).join("");
 }
+const rich = t => t.replace(/\\(.)/g, (_, c) => String.fromCharCode(0xE000 + c.charCodeAt(0))).split("**").map((p, i) => {
+  p = esc(p.replace(/[\uE000-\uE0FF]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xE000)));
+  return i % 2 ? `<b>${p}</b>` : p;
+}).join("");
+function vReport() {
+  const all = S.reports || {}, keys = Object.keys(all).sort().reverse();
+  if (!keys.length) return `<div class="bar"><h2>Weekrapport</h2></div><p class="dim">Er is nog geen rapport, of het kon niet worden opgehaald. Tik op Vernieuw om het opnieuw te proberen.</p>`;
+  const k = keys.includes(week0) ? week0 : keys[0], r = all[k], live = Date.now() < +new Date(k) + 7 * 864e5;
+  const at = new Date(r.at).toLocaleString("nl-NL", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"});
+  return `<div class="bar"><h2>Weekrapport</h2>${keys.length > 1 ? `<select id="week" aria-label="Week kiezen">${keys.map(x => `<option value="${esc(x)}"${x === k ? " selected" : ""}>${esc(all[x].period)}</option>`).join("")}</select>` : ""}</div>
+  <p class="small dim" style="margin:0">${esc(r.period)}. ${live ? "Tussenstand" : "Eindstand"} van ${esc(at)}.</p><p>${rich(r.sum)}</p>` +
+    r.fields.map(f => `<section class="battle"><h3>${esc(f.name)}</h3>${f.value.split("\n").map(l => `<p style="margin:8px 0 0">${rich(l)}</p>`).join("")}</section>`).join("");
+}
 async function openUser(id) {
   const u = S.users.find(x => x._id === id); if (!u) return;
   const r = ready(u), d = perDay(u), max = Math.max(1, ...d.map(x => x[1])), dlg = $("#dlg"), li = (a, b) => `<div class="li"><span>${a}</span><b>${b}</b></div>`;
@@ -299,7 +313,8 @@ function demo() {
   const mk = (i, n, w, t, h, hp, atk, extra = {}) => ({_id: "d" + i, username: n, leveling: {level: 50 + i}, dates: {lastConnectionAt: new Date(Date.now() - h * 36e5)}, stats: {damagesCount: t}, rankings: {weeklyUserDamages: {value: w}}, equipment: {weapon: "x", chest: "x", boots: "x", ...extra.eq}, skills: {health: {level: 7, currentBarValue: hp, total: 200, hourlyBarRegen: 20}, hunger: {level: 5, currentBarValue: 4, total: 9}, attack: {level: atk, buffsPercent: extra.pill || 0, debuffsPercent: extra.deb || 0}, armor: {level: 7}, companies: {level: 9 - atk}, energy: {level: 3}}});
   const users = [mk(1, "Lid Een", 180112, 5.2e8, 1, 190, 6, {pill: 60}), mk(2, "Lid Twee", 98265, 3.4e8, 3, 120, 7), mk(3, "Lid Drie", 140131, 4.9e8, 30, 22, 2), mk(4, "Lid Vier", 0, 4e8, 80, 200, 4, {eq: {weapon: null}}), mk(5, "Lid Vijf", 51000, 1e8, 9, 170, 5, {deb: 60})];
   hist = Object.fromEntries([...Array(8)].map((_, i) => [day(i - 7), Object.fromEntries(users.map((u, j) => [u._id, u.stats.damagesCount - (8 - i) * (3e4 + j * 9e3) - (i % 3) * 2e4]))]));
-  S = {demo: true, users, at: Date.now(), mu: {name: "Voorbeeld-MU", members: users.map(u => u._id), roles: {managers: ["d1"], commanders: ["d2"]}, rankings: {muWeeklyDamages: {value: 469508, rank: 33}}},
+  const rep = (p, n) => ({period: p, at: new Date(Date.now() - n * 7 * 864e5).toISOString(), sum: "Samen deden we **469,5K** schade.", fields: [{name: "🏆 Top 5 schade", value: "🥇 **Lid\\_Een** 180,1K\n🥈 **Lid Drie** 140,1K"}, {name: "📌 Feitjes", value: "• Verzonnen voorbeeldfeitje."}]});
+  S = {demo: true, reports: {[day(0)]: rep("Voorbeeldweek 2", 0), [day(-7)]: rep("Voorbeeldweek 1", 1)}, users, at: Date.now(), mu: {name: "Voorbeeld-MU", members: users.map(u => u._id), roles: {managers: ["d1"], commanders: ["d2"]}, rankings: {muWeeklyDamages: {value: 469508, rank: 33}}},
     battles: [{id: "x", region: "Voorbeeldregio", attacking: true, us: "Land A", them: "Land B", round: 1, won: 0, lost: 0, pts: 41, ptsO: 66, dmg: 5.4e7, dmgO: 6.1e7, bounty: .015, pool: 187, prio: "high", mu: {value: 320000, rank: 41}, hits: [{user: "d1", value: 210000}, {user: "d2", value: 110000}], complete: true}]};
   $("#msg").innerHTML = `<div class="note"><p>Dit zijn verzonnen voorbeeldgegevens.</p></div>`; render();
 }
@@ -307,7 +322,7 @@ function demo() {
 /* ---------- bediening ---------- */
 document.querySelector("nav").onclick = e => { const t = e.target.dataset.tab; if (t) { tab = t; render(); scrollTo(0, 0); } };
 $("#main").onclick = e => { const b = e.target.closest("[data-user]"); if (b) openUser(b.dataset.user); };
-$("#main").onchange = e => { if (e.target.id === "sort") { sort = e.target.value; render(); } };
+$("#main").onchange = e => { if (e.target.id === "sort") { sort = e.target.value; render(); } if (e.target.id === "week") { week0 = e.target.value; render(); } };
 $("#dlg").onclick = e => { if (e.target.id === "dlg") e.target.close(); };
 $("#refresh").onclick = load;
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.at && !S.demo && Date.now() - S.at > 3e5 && !$("#dlg").open) load(); });

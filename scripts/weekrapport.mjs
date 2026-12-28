@@ -1,4 +1,4 @@
-// Weekrapport van de MU. Zonder POST=true wordt het alleen getoond, niet geplaatst.
+// Weekrapport van de MU. Wordt altijd bewaard voor de tool; alleen met POST=true ook in Discord geplaatst.
 import fs from "node:fs";
 const MU = "695c10139cddbde0503e0d36", SITE = "https://woundism.github.io/MU-rApp/";
 const POST = process.env.POST === "true", HOOK = process.env.DISCORD_WEBHOOK || "";
@@ -35,7 +35,7 @@ const dayStr = d => new Date(d).toISOString().slice(0, 10);
 // De week loopt van maandag 00:00 UTC, net als de weekschade in WarEra.
 const now = new Date(), monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (now.getUTCDay() + 6) % 7));
 const week = dayStr(monday), weeks = read("weeks.json"), hist = read("history.json");
-if (process.env.GITHUB_EVENT_NAME === "schedule" && weeks[week]) { console.log("Deze week is al geplaatst."); process.exit(0); }
+const SCHEDULED = process.env.GITHUB_EVENT_NAME === "schedule";
 
 const [mu] = await get([["mu.getById", { muId: MU }]]);
 if (!mu) throw new Error("MU niet gevonden");
@@ -108,10 +108,19 @@ const text = [`# ${embed.title}`, embed.description, ...fields.map(x => `**${x.n
 console.log(text + `\n\n[controle] gevechten bekeken: ${ended.length}, MU-gevechten: ${fought.length}, compleet: ${complete}`);
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text.replace(/\n/g, "  \n") + "\n");
 
-if (!POST) { console.log("Proefversie: niets geplaatst."); process.exit(0); }
+// Bewaren voor het tabblad Rapport en voor de vergelijking met volgende week.
+const reports = read("reports.json");
+reports[week] = { period: `${f(monday)} t/m ${f(+monday + 6 * 864e5)}`, at: now.toISOString(), sum, fields };
+for (const k of Object.keys(reports).sort().slice(0, -52)) delete reports[k];
+fs.writeFileSync("reports.json", JSON.stringify(reports));
+weeks[week] = { ...weeks[week], total, rank, members: Object.fromEntries(users.map(u => [u._id, dmg(u)])) };
+const saveWeeks = () => fs.writeFileSync("weeks.json", JSON.stringify(weeks));
+saveWeeks();
+
+if (!POST) { console.log("Niets geplaatst in Discord."); process.exit(0); }
+if (SCHEDULED && weeks[week].posted) { console.log("Deze week is al geplaatst."); process.exit(0); }
 if (!/^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(HOOK.trim())) { console.log("::warning::Geen geldige DISCORD_WEBHOOK ingesteld, dus niets geplaatst."); process.exit(0); }
 const r = await fetch(HOOK.trim() + "?wait=true", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } }) });
 if (!r.ok) throw new Error("Discord weigerde het bericht: " + r.status);
-weeks[week] = { total, rank, members: Object.fromEntries(users.map(u => [u._id, dmg(u)])) };
-fs.writeFileSync("weeks.json", JSON.stringify(weeks));
+if (SCHEDULED) { weeks[week].posted = true; saveWeeks(); }   // een handmatige test telt niet als het rapport van zondag
 console.log("Geplaatst in Discord.");

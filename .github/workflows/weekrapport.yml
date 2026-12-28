@@ -1,7 +1,8 @@
 name: Weekrapport
 on:
   schedule:
-    - cron: "7 19 * * 0"
+    - cron: "7 19 * * 0" # zondag: ook in Discord
+    - cron: "7 5 * * *"  # dagelijks: tussenstand voor de tool
   workflow_dispatch:
     inputs:
       plaatsen:
@@ -20,12 +21,13 @@ jobs:
       - name: Rapport maken
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-          POST: ${{ github.event_name == 'schedule' || inputs.plaatsen }}
+          POST: ${{ github.event.schedule == '7 19 * * 0' || inputs.plaatsen }}
         run: node scripts/weekrapport.mjs
-      - name: Weekcijfers bewaren
+      - name: Rapport en weekcijfers bewaren
+        if: always()
         run: |
-          [ -f weeks.json ] || exit 0
+          [ -f weeks.json ] && [ -f reports.json ] || exit 0
           git config user.name "mu-meting"
           git config user.email "actions@users.noreply.github.com"
-          git add weeks.json
-          git diff --cached --quiet || { git commit -m "Weekrapport $(date -u +%F)"; git push; }
+          git add weeks.json reports.json
+          git diff --cached --quiet || { git commit -m "Weekrapport $(date -u +%F)"; git pull -q --rebase; git push; }
