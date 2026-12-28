@@ -14,7 +14,13 @@ async function get(calls) {
       if ((r.status === 429 || r.status >= 500) && t < 4) { await sleep((+r.headers.get("retry-after") || 15) * 1000); continue; }
       const body = await r.json();
       if (!Array.isArray(body)) throw new Error("Onverwacht antwoord van de API: " + r.status);
-      out.push(...body.map(x => x.result?.data ?? null));
+      out.push(...body.map((x, j) => {
+        if (x.result) return x.result.data ?? null;
+        const code = x.error?.data?.code;
+        if (code === "NOT_FOUND" && part[j][0] === "battleRanking.getRanking") return { items: [] }; // niemand vocht aan deze kant
+        console.log("[fout]", part[j][0], code, String(x.error?.message).slice(0, 150));
+        return null;
+      }));
       break;
     }
     await sleep(1000);
@@ -48,6 +54,7 @@ for (let p = 0; p < 30; p++) {
   cursor = d.nextCursor;
   if (!cursor || new Date(d.items.at(-1).createdAt) < monday - 4 * 864e5) { complete = true; break; }
 }
+const listed = complete;
 const sides = ended.flatMap(b => ["attacker", "defender"].map(side => ({ b, side })));
 const ranking = (x, type, cur) => ["battleRanking.getRanking", { battleId: x.b._id, dataType: "damage", type, side: x.side, limit: 100, ...(cur && { cursor: cur }) }];
 async function collect(list, type, pick) {
@@ -56,7 +63,7 @@ async function collect(list, type, pick) {
     const res = await get(open.map(o => ranking(o.x, type, o.cur)));
     open = open.flatMap((o, i) => { const d = res[i]; if (!d) { complete = false; return []; } return pick(o.x, d.items) || !d.nextCursor ? [] : [{ x: o.x, cur: d.nextCursor }]; });
   }
-  if (open.length) complete = false;
+  if (open.length) { complete = false; console.log("[controle] ranglijst niet volledig:", type, open.length); }
 }
 await collect(sides, "mu", (x, items) => { const hit = items.find(i => i.mu === MU); if (hit) x.dmg = hit.value; return !!hit; });
 const fought = ended.map(b => sides.filter(s => s.b === b && s.dmg > 0).sort((a, c) => c.dmg - a.dmg)[0]).filter(Boolean);
@@ -65,6 +72,8 @@ const count = {}; let best = null; const members = new Set(mu.members);
 await collect(fought, "user", (x, items) => { for (const i of items) if (members.has(i.user) && i.value > 0) { count[i.user] = (count[i.user] || 0) + 1; if (!best || i.value > best.value) best = { user: i.user, value: i.value, b: x.b }; } });
 let place = "";
 if (best?.b.defender.region) place = (await get([["region.getById", { regionId: best.b.defender.region }]]))[0]?.name || "";
+
+console.log("[controle] lijst gevechten volledig:", listed);
 
 // Vergelijken met vorige week en historie.
 const prev = weeks[dayStr(monday - 7 * 864e5)], total = mu.rankings?.muWeeklyDamages?.value ?? 0, rank = mu.rankings?.muWeeklyDamages?.rank;
