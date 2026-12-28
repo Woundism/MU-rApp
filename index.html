@@ -283,7 +283,20 @@ function vReport() {
   const at = new Date(r.at).toLocaleString("nl-NL", {weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"});
   return `<div class="bar"><h2>Weekrapport</h2>${keys.length > 1 ? `<select id="week" aria-label="Week kiezen">${keys.map(x => `<option value="${esc(x)}"${x === k ? " selected" : ""}>${esc(all[x].period)}</option>`).join("")}</select>` : ""}</div>
   <p class="small dim" style="margin:0">${esc(r.period)}. ${live ? "Tussenstand" : "Eindstand"} van ${esc(at)}.</p><p>${rich(r.sum)}</p>` +
-    r.fields.map(f => `<section class="battle"><h3>${esc(f.name)}</h3>${f.value.split("\n").map(l => `<p style="margin:8px 0 0">${rich(l)}</p>`).join("")}</section>`).join("");
+    r.fields.map(f => `<section class="battle"><h3>${esc(f.name)}</h3>${f.value.split("\n").map(l => `<p style="margin:8px 0 0">${rich(l)}</p>`).join("")}</section>`).join("") + vWealth(r.wealth);
+}
+function spark(v) {
+  const p = v.map((y, x) => [x, y]).filter(a => a[1] != null);
+  if (p.length < 3) return "";   // pas een lijn vanaf twee dagen
+  const lo = Math.min(...p.map(a => a[1])), hi = Math.max(...p.map(a => a[1])), n = v.length - 1;
+  return `<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true" style="width:100%;height:28px;display:block"><polyline points="${p.map(([x, y]) => (100 * x / n).toFixed(1) + "," + (hi === lo ? 14 : 26 - 24 * (y - lo) / (hi - lo)).toFixed(1)).join(" ")}" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function vWealth(w) {
+  if (!w?.members?.length) return "";
+  const known = w.members.filter(m => m.diff != null), sum = known.reduce((a, m) => a + m.diff, 0);
+  const sg = n => (n > 0 ? "+" : n < 0 ? "−" : "") + num(Math.abs(n)), cls = n => n > 0 ? "ok" : n < 0 ? "bad" : "";
+  return `<section class="battle"><h3>💰 Wealth per lid</h3><p class="small dim" style="margin:8px 0">${known.length ? `Samen <b class="${cls(sum)}">${sg(sum)}</b> sinds de eerste meting van deze week (${esc(w.days[0].slice(8) + "-" + w.days[0].slice(5, 7))}). Elke lijn heeft een eigen schaal.` : "De meting is vandaag gestart. Vanaf morgen zie je hier het verloop."}</p>` +
+    w.members.map(m => { const now = m.v[m.v.length - 1], old = now - m.diff; return `<div class="li" style="align-items:center"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(m.name)}</span><span style="width:26%">${spark(m.v)}</span><span class="r" style="min-width:84px"><b>${num(now)}</b>${m.diff == null ? "" : `<span class="small ${cls(m.diff)}">${sg(m.diff)}${old > 0 ? ` (${sg(Math.round(100 * m.diff / old))}%)` : ""}</span>`}</span></div>`; }).join("") + `</section>`;
 }
 async function openUser(id) {
   const u = S.users.find(x => x._id === id); if (!u) return;
@@ -313,7 +326,7 @@ function demo() {
   const mk = (i, n, w, t, h, hp, atk, extra = {}) => ({_id: "d" + i, username: n, leveling: {level: 50 + i}, dates: {lastConnectionAt: new Date(Date.now() - h * 36e5)}, stats: {damagesCount: t}, rankings: {weeklyUserDamages: {value: w}}, equipment: {weapon: "x", chest: "x", boots: "x", ...extra.eq}, skills: {health: {level: 7, currentBarValue: hp, total: 200, hourlyBarRegen: 20}, hunger: {level: 5, currentBarValue: 4, total: 9}, attack: {level: atk, buffsPercent: extra.pill || 0, debuffsPercent: extra.deb || 0}, armor: {level: 7}, companies: {level: 9 - atk}, energy: {level: 3}}});
   const users = [mk(1, "Lid Een", 180112, 5.2e8, 1, 190, 6, {pill: 60}), mk(2, "Lid Twee", 98265, 3.4e8, 3, 120, 7), mk(3, "Lid Drie", 140131, 4.9e8, 30, 22, 2), mk(4, "Lid Vier", 0, 4e8, 80, 200, 4, {eq: {weapon: null}}), mk(5, "Lid Vijf", 51000, 1e8, 9, 170, 5, {deb: 60})];
   hist = Object.fromEntries([...Array(8)].map((_, i) => [day(i - 7), Object.fromEntries(users.map((u, j) => [u._id, u.stats.damagesCount - (8 - i) * (3e4 + j * 9e3) - (i % 3) * 2e4]))]));
-  const rep = (p, n) => ({period: p, at: new Date(Date.now() - n * 7 * 864e5).toISOString(), sum: "Samen deden we **469,5K** schade.", fields: [{name: "🏆 Top 5 schade", value: "🥇 **Lid\\_Een** 180,1K\n🥈 **Lid Drie** 140,1K"}, {name: "📌 Feitjes", value: "• Verzonnen voorbeeldfeitje."}]});
+  const rep = (p, n) => ({period: p, at: new Date(Date.now() - n * 7 * 864e5).toISOString(), sum: "Samen deden we **469,5K** schade.", fields: [{name: "🏆 Top 5 schade", value: "🥇 **Lid\\_Een** 180,1K\n🥈 **Lid Drie** 140,1K"}, {name: "📌 Feitjes", value: "• Verzonnen voorbeeldfeitje."}], wealth: {days: [-3, -2, -1, 0].map(day), members: [{name: "Lid_Een", v: [30100, 30900, 30500, 31800, 32100], diff: 2000}, {name: "Lid Drie", v: [43900, 43100, 42800, 43000, 42600], diff: -1300}, {name: "Lid Vijf", v: [null, null, null, 9100, 9100], diff: null}]}});
   S = {demo: true, reports: {[day(0)]: rep("Voorbeeldweek 2", 0), [day(-7)]: rep("Voorbeeldweek 1", 1)}, users, at: Date.now(), mu: {name: "Voorbeeld-MU", members: users.map(u => u._id), roles: {managers: ["d1"], commanders: ["d2"]}, rankings: {muWeeklyDamages: {value: 469508, rank: 33}}},
     battles: [{id: "x", region: "Voorbeeldregio", attacking: true, us: "Land A", them: "Land B", round: 1, won: 0, lost: 0, pts: 41, ptsO: 66, dmg: 5.4e7, dmgO: 6.1e7, bounty: .015, pool: 187, prio: "high", mu: {value: 320000, rank: 41}, hits: [{user: "d1", value: 210000}, {user: "d2", value: 110000}], complete: true}]};
   $("#msg").innerHTML = `<div class="note"><p>Dit zijn verzonnen voorbeeldgegevens.</p></div>`; render();

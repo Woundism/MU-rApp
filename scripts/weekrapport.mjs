@@ -39,7 +39,7 @@ const SCHEDULED = process.env.GITHUB_EVENT_NAME === "schedule";
 
 const [mu] = await get([["mu.getById", { muId: MU }]]);
 if (!mu) throw new Error("MU niet gevonden");
-const users = (await get(mu.members.map(id => ["user.getUserLite", { userId: id }]))).filter(Boolean);
+const users = (await get(mu.members.map(id => ["user.getUserById", { userId: id }]))).filter(Boolean);
 if (users.length < mu.members.length) console.log(`Let op: ${mu.members.length - users.length} leden ontbreken.`);
 const name = Object.fromEntries(users.map(u => [u._id, u.username]));
 const dmg = u => u.rankings?.weeklyUserDamages?.value ?? 0;
@@ -102,15 +102,32 @@ for (const [u, m] of miles.slice(0, 5)) facts.push(`Mijlpaal: **${md(u.username)
 add("📌 Feitjes", facts.map(f => "• " + f).join("\n"));
 add("👋 Nieuw deze week", fresh.map(u => md(u.username)).join(", "));
 
+// Verloop van de wealth: de eerste meting van elke dag deze week, plus de stand van nu.
+const wlog = read("wealth.json"), today = dayStr(now), wnow = u => u.stats?.wealth?.total;
+if (!wlog[today]) { wlog[today] = Object.fromEntries(users.filter(u => wnow(u) != null).map(u => [u._id, Math.round(wnow(u))])); fs.writeFileSync("wealth.json", JSON.stringify(wlog)); }
+const wdays = Object.keys(wlog).filter(d => d >= week && d <= today).sort();
+const wealth = { days: wdays, members: users.filter(u => wnow(u) != null).map(u => {
+  const v = [...wdays.map(d => wlog[d][u._id] ?? null), Math.round(wnow(u))], from = v.findIndex(x => x != null);
+  return { name: u.username, v, diff: wdays[from] < today ? v.at(-1) - v[from] : null };
+}).sort((a, b) => (b.diff ?? -Infinity) - (a.diff ?? -Infinity) || b.v.at(-1) - a.v.at(-1)) };
+const nf = n => new Intl.NumberFormat("nl-NL").format(n), sign = n => (n > 0 ? "+" : n < 0 ? "−" : "") + nf(Math.abs(n));
+const wfields = [];   // Discord: hooguit 1024 tekens per veld
+if (wealth.members.some(m => m.diff != null)) {
+  let block = "";
+  const push = () => { if (block) wfields.push({ name: wfields.length ? "💰 Wealth (vervolg)" : "💰 Wealth deze week", value: block.trimEnd() }); block = ""; };
+  for (const m of wealth.members) { const l = `${md(m.name)}: ${nf(m.v.at(-1))}${m.diff == null ? "" : ` (**${sign(m.diff)}**)`}\n`; if (block.length + l.length > 1000) push(); block += l; }
+  push();
+}
+
 const f = d => new Date(d).toLocaleDateString("nl-NL", { day: "numeric", month: "long", timeZone: "UTC" });
-const embed = { title: `Weekrapport ${mu.name}`, url: SITE, description: `${f(monday)} t/m ${f(+monday + 6 * 864e5)}\n\n${sum}`, color: 0xff9b3d, fields, footer: { text: "Stand op het moment van plaatsen. Bron: WarEra" }, timestamp: now.toISOString() };
-const text = [`# ${embed.title}`, embed.description, ...fields.map(x => `**${x.name}**\n${x.value}`)].join("\n\n");
+const embed = { title: `Weekrapport ${mu.name}`, url: SITE, description: `${f(monday)} t/m ${f(+monday + 6 * 864e5)}\n\n${sum}`, color: 0xff9b3d, fields: [...fields, ...wfields], footer: { text: "Stand op het moment van plaatsen. Bron: WarEra" }, timestamp: now.toISOString() };
+const text = [`# ${embed.title}`, embed.description, ...embed.fields.map(x => `**${x.name}**\n${x.value}`)].join("\n\n");
 console.log(text + `\n\n[controle] gevechten bekeken: ${ended.length}, MU-gevechten: ${fought.length}, compleet: ${complete}`);
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text.replace(/\n/g, "  \n") + "\n");
 
 // Bewaren voor het tabblad Rapport en voor de vergelijking met volgende week.
 const reports = read("reports.json");
-reports[week] = { period: `${f(monday)} t/m ${f(+monday + 6 * 864e5)}`, at: now.toISOString(), sum, fields };
+reports[week] = { period: `${f(monday)} t/m ${f(+monday + 6 * 864e5)}`, at: now.toISOString(), sum, fields, wealth };
 for (const k of Object.keys(reports).sort().slice(0, -52)) delete reports[k];
 fs.writeFileSync("reports.json", JSON.stringify(reports));
 weeks[week] = { ...weeks[week], total, rank, members: Object.fromEntries(users.map(u => [u._id, dmg(u)])) };

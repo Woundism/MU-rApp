@@ -24,19 +24,26 @@ jobs:
             if (!r.ok) throw new Error("API gaf status " + r.status);
             return (await r.json()).map(x => x.result?.data);
           };
-          const file = "history.json";
+          const file = "history.json", wfile = "wealth.json";
           const hist = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+          const wealth = fs.existsSync(wfile) ? JSON.parse(fs.readFileSync(wfile, "utf8")) : {};
           const today = new Date().toISOString().slice(0, 10);
-          if (hist[today]) { console.log("Vandaag is al gemeten"); process.exit(0); }
+          if (hist[today] && wealth[today]) { console.log("Vandaag is al gemeten"); process.exit(0); }
           const [mu] = await get([["mu.getById", { muId: MU }]]);
-          const snap = {};
+          const snap = {}, rich = {};
           for (let i = 0; i < mu.members.length; i += 10) {
-            const users = await get(mu.members.slice(i, i + 10).map(id => ["user.getUserLite", { userId: id }]));
-            for (const u of users) if (u) snap[u._id] = u.stats?.damagesCount ?? 0;
+            const users = await get(mu.members.slice(i, i + 10).map(id => ["user.getUserById", { userId: id }]));
+            for (const u of users) if (u) {
+              snap[u._id] = u.stats?.damagesCount ?? 0;
+              if (u.stats?.wealth?.total != null) rich[u._id] = Math.round(u.stats.wealth.total);
+            }
           }
           if (!Object.keys(snap).length) throw new Error("Geen leden opgehaald");
-          hist[today] = snap;
+          hist[today] ??= snap;
+          wealth[today] ??= rich;
           for (const k of Object.keys(hist).sort().slice(0, -90)) delete hist[k];
+          for (const k of Object.keys(wealth).sort().slice(0, -90)) delete wealth[k];
+          fs.writeFileSync(wfile, JSON.stringify(wealth));
           fs.writeFileSync(file, JSON.stringify(hist));
           EOF
           node "$RUNNER_TEMP/snap.mjs"
@@ -44,5 +51,5 @@ jobs:
         run: |
           git config user.name "mu-meting"
           git config user.email "actions@users.noreply.github.com"
-          git add history.json
-          git diff --cached --quiet || { git commit -m "Meting $(date -u +%F)"; git push; }
+          git add history.json wealth.json
+          git diff --cached --quiet || { git commit -m "Meting $(date -u +%F)"; git pull -q --rebase; git push; }
