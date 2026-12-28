@@ -1,0 +1,48 @@
+name: Dagelijkse meting
+on:
+  schedule:
+    - cron: "7 0 * * *"
+    - cron: "37 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: snapshot
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Schade per lid vastleggen
+        run: |
+          cat > "$RUNNER_TEMP/snap.mjs" <<'EOF'
+          import fs from "node:fs";
+          const MU = "695c10139cddbde0503e0d36";
+          const get = async calls => {
+            const input = Object.fromEntries(calls.map((c, i) => [i, c[1]]));
+            const r = await fetch("https://api2.warera.io/trpc/" + calls.map(c => c[0]).join(",") + "?batch=1&input=" + encodeURIComponent(JSON.stringify(input)));
+            if (!r.ok) throw new Error("API gaf status " + r.status);
+            return (await r.json()).map(x => x.result?.data);
+          };
+          const file = "history.json";
+          const hist = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+          const today = new Date().toISOString().slice(0, 10);
+          if (hist[today]) { console.log("Vandaag is al gemeten"); process.exit(0); }
+          const [mu] = await get([["mu.getById", { muId: MU }]]);
+          const snap = {};
+          for (let i = 0; i < mu.members.length; i += 10) {
+            const users = await get(mu.members.slice(i, i + 10).map(id => ["user.getUserLite", { userId: id }]));
+            for (const u of users) if (u) snap[u._id] = u.stats?.damagesCount ?? 0;
+          }
+          if (!Object.keys(snap).length) throw new Error("Geen leden opgehaald");
+          hist[today] = snap;
+          for (const k of Object.keys(hist).sort().slice(0, -90)) delete hist[k];
+          fs.writeFileSync(file, JSON.stringify(hist));
+          EOF
+          node "$RUNNER_TEMP/snap.mjs"
+      - name: Opslaan
+        run: |
+          git config user.name "mu-meting"
+          git config user.email "actions@users.noreply.github.com"
+          git add history.json
+          git diff --cached --quiet || { git commit -m "Meting $(date -u +%F)"; git push; }
